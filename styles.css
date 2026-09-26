@@ -1,0 +1,535 @@
+/* ============================================================================
+   Brewin Fitness — stylesheet. Theme-aware via Obsidian CSS variables, so it
+   adapts to light/dark and the user's theme automatically.
+   ============================================================================ */
+
+/* ── Shared primitives ─────────────────────────────────────────────────────── */
+.brewin-fitness-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 4px 0 8px;
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: var(--background-primary);
+}
+.brewin-fitness-toolbar button,
+.brewin-fitness-toolbar select {
+  font-size: var(--font-ui-small);
+  padding: 4px 10px;
+}
+.brewin-fitness-section-header {
+  margin: 16px 0 4px;
+  font-size: var(--font-ui-smaller);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.brewin-fitness-inline-add {
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 0 6px;
+  border-radius: 5px;
+  line-height: 1.4;
+}
+.brewin-fitness-inline-add:hover {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+.brewin-fitness-activity-week {
+  font-size: var(--font-ui-small);
+  color: var(--text-muted);
+  padding: 2px 4px 6px;
+}
+.brewin-fitness-subheader {
+  margin-top: 20px;
+}
+.brewin-fitness-week-card {
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 10px;
+  background: var(--background-secondary);
+  padding: 10px 12px 4px;
+  margin: 4px 0 8px;
+}
+.brewin-fitness-week-count {
+  font-weight: 600;
+}
+.brewin-fitness-week-breakdown {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 2px 0 8px;
+}
+.brewin-fitness-chip {
+  font-size: var(--font-ui-smaller);
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--background-modifier-border);
+  color: var(--text-normal);
+  white-space: nowrap;
+}
+.brewin-fitness-week-chart {
+  margin: 4px 0 10px;
+}
+.brewin-fitness-empty,
+.brewin-fitness-hint {
+  color: var(--text-muted);
+  padding: 12px 4px;
+  font-size: var(--font-ui-small);
+}
+.brewin-fitness-empty {
+  text-align: center;
+  padding: 28px 12px;
+}
+.brewin-fitness-badge {
+  font-size: var(--font-ui-smaller);
+  padding: 1px 8px;
+  border-radius: 9px;
+  background: var(--background-modifier-border);
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+.brewin-fitness-badge.done {
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+}
+.brewin-fitness-icon {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: 5px;
+  color: var(--text-muted);
+}
+.brewin-fitness-icon:hover {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+
+/* ── Dashboard ─────────────────────────────────────────────────────────────── */
+.brewin-fitness-dashboard {
+  padding: 8px 12px;
+  overflow-y: auto;
+}
+.brewin-fitness-today {
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 10px;
+  background: var(--background-secondary);
+  padding: 12px 14px;
+  margin: 6px 0 4px;
+}
+.brewin-fitness-today-date {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-accent);
+  font-weight: 600;
+}
+.brewin-fitness-today-plan {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+.brewin-fitness-today-routine {
+  font-size: 1.15em;
+  font-weight: 600;
+  margin: 6px 0 10px;
+}
+.brewin-fitness-today-rest {
+  font-size: 1.05em;
+  color: var(--text-muted);
+  margin: 6px 0 10px;
+}
+.brewin-fitness-recent-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.brewin-fitness-recent-row:hover {
+  background: var(--background-modifier-hover);
+}
+.brewin-fitness-recent-date {
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  flex: 0 0 auto;
+}
+.brewin-fitness-recent-name {
+  font-weight: 600;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.brewin-fitness-recent-meta {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+  flex: 0 0 auto;
+}
+
+/* ── Session logger ────────────────────────────────────────────────────────── */
+.brewin-fitness-session {
+  padding: 10px 16px;
+  overflow-y: auto;
+  max-width: 900px;
+}
+.brewin-fitness-session-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.brewin-fitness-ex {
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 10px;
+  padding: 10px 12px;
+  margin: 10px 0;
+  background: var(--background-secondary);
+}
+.brewin-fitness-ex-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.brewin-fitness-ex-name {
+  font-weight: 600;
+  font-size: 1.05em;
+}
+.brewin-fitness-ex-target {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-accent);
+}
+.brewin-fitness-ex-last {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+  margin: 2px 0 8px;
+}
+.brewin-fitness-sets {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.brewin-fitness-set-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 3px 2px;
+  border-radius: 6px;
+}
+.brewin-fitness-set-row.done {
+  opacity: 0.6;
+}
+.brewin-fitness-set-num {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  width: 26px;
+  flex: 0 0 auto;
+}
+.brewin-fitness-set-field {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.brewin-fitness-set-field input {
+  width: 62px;
+  padding: 3px 6px;
+  border-radius: 6px;
+}
+.brewin-fitness-set-unit {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-faint);
+}
+.brewin-fitness-set-done {
+  cursor: pointer;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1px solid var(--background-modifier-border);
+  background: var(--background-primary);
+  padding: 0;
+  line-height: 1;
+}
+.brewin-fitness-set-done.done {
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+  border-color: transparent;
+}
+.brewin-fitness-addset {
+  margin-top: 8px;
+  font-size: var(--font-ui-smaller);
+}
+.brewin-fitness-addex {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 10px 0;
+}
+.brewin-fitness-vitals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 8px;
+}
+.brewin-fitness-field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.brewin-fitness-field label {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+}
+.brewin-fitness-field input {
+  padding: 4px 6px;
+  border-radius: 6px;
+  width: 100%;
+}
+
+/* ── Modals ────────────────────────────────────────────────────────────────── */
+.brewin-fitness-title {
+  width: 100%;
+  font-size: 1.15em;
+  padding: 8px 10px;
+  margin-bottom: 12px;
+  border-radius: 6px;
+}
+.brewin-fitness-buttons {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  margin-top: 14px;
+}
+.brewin-fitness-modal-wide {
+  min-width: min(720px, 92vw);
+}
+.brewin-fitness-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 52vh;
+  overflow-y: auto;
+}
+.brewin-fitness-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+}
+.brewin-fitness-row-ex {
+  flex: 0 0 auto;
+  max-width: 180px;
+}
+.brewin-fitness-row-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  flex: 1 1 auto;
+}
+.brewin-fitness-row-fields .brewin-fitness-field input {
+  width: 70px;
+}
+.brewin-fitness-row-ctrl {
+  display: flex;
+  gap: 2px;
+  flex: 0 0 auto;
+}
+.brewin-fitness-addbar {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+.brewin-fitness-section {
+  margin: 10px 0 4px;
+  font-weight: 600;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  text-transform: uppercase;
+}
+.brewin-fitness-pick {
+  display: block;
+  width: 100%;
+  text-align: left;
+  margin: 6px 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--background-modifier-border);
+  background: var(--background-secondary);
+  cursor: pointer;
+}
+.brewin-fitness-pick:hover {
+  background: var(--background-modifier-hover);
+  border-color: var(--interactive-accent);
+}
+.brewin-fitness-pick-subtle {
+  color: var(--text-muted);
+}
+
+/* ── Progression + PR chips ────────────────────────────────────────────────── */
+.brewin-fitness-progression {
+  padding: 10px 16px;
+  overflow-y: auto;
+}
+.brewin-fitness-tabs {
+  display: inline-flex;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  overflow: hidden;
+  margin-bottom: 8px;
+}
+.brewin-fitness-tabs button {
+  border: none;
+  box-shadow: none;
+  background: var(--background-secondary);
+  padding: 5px 14px;
+  cursor: pointer;
+  border-radius: 0;
+}
+.brewin-fitness-tabs button:hover {
+  background: var(--background-modifier-hover);
+}
+.brewin-fitness-tabs button.active {
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+}
+.brewin-fitness-chart-wrap {
+  margin: 8px 0 4px;
+  width: 100%;
+}
+.brewin-fitness-pr-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.brewin-fitness-pr-chip {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--background-secondary);
+}
+.brewin-fitness-pr-kind {
+  text-transform: uppercase;
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+  width: 72px;
+}
+.brewin-fitness-pr-val {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.brewin-fitness-pr-date {
+  margin-left: auto;
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
+}
+
+/* ── Library (browse / edit exercises, routines, plans) ─────────────────────── */
+.brewin-fitness-library {
+  padding: 10px 16px;
+  overflow-y: auto;
+}
+.brewin-fitness-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 6px;
+}
+.brewin-fitness-lib-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 8px;
+  border-radius: 6px;
+}
+.brewin-fitness-lib-row:hover {
+  background: var(--background-modifier-hover);
+}
+.brewin-fitness-lib-main {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.brewin-fitness-lib-name {
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.brewin-fitness-lib-name:hover {
+  color: var(--text-accent);
+  text-decoration: underline;
+}
+.brewin-fitness-lib-meta {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.brewin-fitness-lib-actions {
+  display: flex;
+  gap: 2px;
+  flex: 0 0 auto;
+}
+
+/* ── Hand-built SVG charts (theme-aware, no libraries) ──────────────────────── */
+.brewin-fitness-chart {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+.brewin-fitness-chart-grid {
+  stroke: var(--background-modifier-border);
+  stroke-width: 1;
+  opacity: 0.5;
+}
+.brewin-fitness-chart-axis-line {
+  stroke: var(--background-modifier-border);
+  stroke-width: 1;
+}
+.brewin-fitness-chart-axis {
+  fill: var(--text-muted);
+  font-size: 10px;
+}
+.brewin-fitness-chart-line {
+  fill: none;
+  stroke: var(--interactive-accent);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.brewin-fitness-chart-dot {
+  fill: var(--interactive-accent);
+}
+.brewin-fitness-chart-pr {
+  fill: var(--color-yellow, #e0ac00);
+  stroke: var(--background-primary);
+  stroke-width: 1.5;
+}
+.brewin-fitness-chart-bar {
+  fill: color-mix(in srgb, var(--interactive-accent) 70%, var(--background-modifier-border));
+}
+.brewin-fitness-chart-empty {
+  color: var(--text-muted);
+  text-align: center;
+  padding: 40px 12px;
+  font-size: var(--font-ui-small);
+  border: 1px dashed var(--background-modifier-border);
+  border-radius: 8px;
+}

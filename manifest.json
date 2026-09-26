@@ -1,0 +1,9 @@
+{
+  "id": "brewin-fitness",
+  "name": "Brewin Fitness",
+  "version": "1.3.0",
+  "minAppVersion": "1.4.0",
+  "description": "First-party fitness tracker: plans, routines, an exercise catalog, in-app set logging (strength, calisthenics, cardio, vitals), progression charts, and a backward-looking missed-sessions backlog shared with the other Brewin plugins.",
+  "author": "lepusalbus",
+  "isDesktopOnly": false
+}

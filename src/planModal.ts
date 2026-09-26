@@ -1,0 +1,92 @@
+import { App, Modal, Notice, Setting, TFile } from "obsidian";
+import type BrewinFitnessPlugin from "./main";
+import { emptySchedule, WEEKDAYS, WEEKDAY_LABELS } from "./schedule";
+import { Plan, PlanSchedule, ScheduleValue } from "./types";
+
+const REST = "__rest__";
+const NONE = "__none__";
+
+/** Create or edit a plan: a Monday–Sunday map of routines / rest. */
+export class PlanModal extends Modal {
+  private name: string;
+  private schedule: PlanSchedule;
+  private makeActive: boolean;
+
+  constructor(app: App, private plugin: BrewinFitnessPlugin, private onSaved: () => void, private existing?: Plan) {
+    super(app);
+    this.name = existing?.name ?? "";
+    this.schedule = existing ? { ...existing.schedule } : (emptySchedule() as PlanSchedule);
+    this.makeActive = existing ? plugin.settings.activePlanPath === existing.path : true;
+  }
+
+  onOpen(): void {
+    const { contentEl } = this;
+    contentEl.createEl("h3", { text: this.existing ? "Edit plan" : "New plan" });
+
+    const nameInput = contentEl.createEl("input", { type: "text", cls: "brewin-fitness-title", placeholder: "Plan name (e.g. 5-Day Upper/Lower)" });
+    nameInput.value = this.name;
+    nameInput.addEventListener("input", () => (this.name = nameInput.value));
+
+    const routines = this.plugin.routines.getRoutines();
+    for (const day of WEEKDAYS) {
+      new Setting(contentEl).setName(WEEKDAY_LABELS[day]).addDropdown((d) => {
+        d.addOption(NONE, "— none —");
+        d.addOption(REST, "Rest");
+        routines.forEach((r) => d.addOption(r.name, r.name));
+        d.setValue(scheduleToOption(this.schedule[day]));
+        d.onChange((v) => (this.schedule[day] = optionToSchedule(v)));
+      });
+    }
+
+    new Setting(contentEl)
+      .setName("Make this the active plan")
+      .setDesc("The active plan drives the dashboard's daily schedule.")
+      .addToggle((t) => t.setValue(this.makeActive).onChange((v) => (this.makeActive = v)));
+
+    const btns = contentEl.createDiv({ cls: "brewin-fitness-buttons" });
+    btns.createEl("button", { text: "Cancel" }).addEventListener("click", () => this.close());
+    btns.createEl("button", { text: this.existing ? "Save" : "Create", cls: "mod-cta" }).addEventListener("click", () => this.save());
+  }
+
+  private async save(): Promise<void> {
+    const name = this.name.trim();
+    if (!name) {
+      new Notice("Plan needs a name");
+      return;
+    }
+    let path = this.existing?.path;
+    if (this.existing) {
+      path = this.existing.path;
+      if (name !== this.existing.name) path = await this.plugin.plans.renamePlan(path, name);
+      await this.plugin.plans.updatePlan({ ...this.existing, path, schedule: this.schedule });
+    } else {
+      const file: TFile = await this.plugin.plans.createPlan(name, this.schedule);
+      path = file.path;
+    }
+    if (this.makeActive && path) {
+      this.plugin.plans.setActivePath(path);
+      await this.plugin.saveSettings();
+    } else if (!this.makeActive && path && this.plugin.settings.activePlanPath === path) {
+      this.plugin.plans.setActivePath("");
+      await this.plugin.saveSettings();
+    }
+    new Notice(`Plan saved: ${name}`);
+    this.onSaved();
+    this.close();
+  }
+
+  onClose(): void {
+    this.contentEl.empty();
+  }
+}
+
+function scheduleToOption(v: ScheduleValue): string {
+  if (v == null) return NONE;
+  if (v === "rest") return REST;
+  return v;
+}
+function optionToSchedule(v: string): ScheduleValue {
+  if (v === NONE) return null;
+  if (v === REST) return "rest";
+  return v;
+}

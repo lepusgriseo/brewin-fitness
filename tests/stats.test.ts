@@ -1,0 +1,89 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { personalRecords, sessionVolume, planAdherence, trainingDaysPerWeek, missedSessionsInWindow } from "../src/stats";
+import { emptySchedule } from "../src/schedule";
+import { LoggedSet, Plan, Session } from "../src/types";
+
+const blank: Omit<LoggedSet, "exercise"> = {
+  reps: null, weight: null, rpe: null, duration: null, distance: null, time: null, ascent: null, hr: null, done: true,
+};
+const s = (exercise: string, o: Partial<LoggedSet>): LoggedSet => ({ exercise, ...blank, ...o });
+const sess = (date: string, sets: LoggedSet[]): Session => ({
+  path: date, date, routine: "R", plan: null, status: "complete", sets,
+  vitals: { avgHr: null, maxHr: null, calories: null, trainingEffect: null, totalTime: null },
+  created: null, modified: null,
+});
+
+test("personalRecords: new max weight sets a PR, ties do not", () => {
+  const sessions = [
+    sess("2026-07-01", [s("Bench", { reps: 5, weight: 60 })]),
+    sess("2026-07-08", [s("Bench", { reps: 5, weight: 60 })]), // tie -> no weight PR
+    sess("2026-07-15", [s("Bench", { reps: 5, weight: 65 })]), // new PR
+  ];
+  const weightPRs = personalRecords(sessions, "Bench").filter((p) => p.kind === "weight");
+  assert.deepEqual(weightPRs.map((p) => p.value), [60, 65]);
+});
+
+test("personalRecords: reps PR for bodyweight and pace PR for cardio", () => {
+  const bw = personalRecords(
+    [sess("2026-07-01", [s("Pullup", { reps: 8 })]), sess("2026-07-08", [s("Pullup", { reps: 10 })])],
+    "Pullup"
+  );
+  assert.deepEqual(bw.filter((p) => p.kind === "reps").map((p) => p.value), [8, 10]);
+
+  const cardio = personalRecords(
+    [sess("2026-07-01", [s("Run", { distance: 5, time: 1600 })]), sess("2026-07-08", [s("Run", { distance: 5, time: 1500 })])],
+    "Run"
+  );
+  // faster pace on the second run is a PR
+  assert.equal(cardio.filter((p) => p.kind === "pace").length, 2);
+});
+
+test("sessionVolume totals every set", () => {
+  assert.equal(sessionVolume(sess("2026-07-01", [s("Bench", { reps: 5, weight: 60 }), s("Squat", { reps: 5, weight: 100 })])), 300 + 500);
+});
+
+const plan: Plan = {
+  path: "p", name: "P",
+  schedule: { ...emptySchedule(), monday: "A", wednesday: "B", friday: "A", sunday: "rest" },
+  created: null, modified: null,
+};
+
+test("trainingDaysPerWeek counts non-rest days", () => {
+  assert.equal(trainingDaysPerWeek(plan), 3);
+});
+
+test("planAdherence compares scheduled vs logged in range", () => {
+  // Week of 2026-07-20 (Mon) .. 2026-07-26 (Sun): scheduled Mon/Wed/Fri = 3
+  const sessions = [sess("2026-07-20", [s("A", { reps: 5, weight: 50 })]), sess("2026-07-22", [s("B", { reps: 5, weight: 50 })])];
+  const a = planAdherence(plan, sessions, "2026-07-20", "2026-07-26");
+  assert.equal(a.scheduled, 3);
+  assert.equal(a.completed, 2);
+  assert.ok(Math.abs(a.ratio - 2 / 3) < 1e-9);
+});
+
+// ── missedSessionsInWindow ──────────────────────────────────────────────────
+
+test("missedSessionsInWindow counts scheduled-but-unlogged days strictly before today", () => {
+  // today = 2026-07-27 (Mon); trailing 7 days = 2026-07-20..2026-07-26, scheduled Mon/Wed/Fri = 3
+  const sessions = [sess("2026-07-20", [s("A", { reps: 5, weight: 50 })])]; // only Monday logged
+  assert.equal(missedSessionsInWindow(plan, sessions, "2026-07-27", 7), 2); // Wed + Fri missed
+});
+
+test("missedSessionsInWindow excludes today itself", () => {
+  // Nothing logged for today (2026-07-27, a Monday, scheduled) — shouldn't count since it's not over.
+  assert.equal(missedSessionsInWindow(plan, [], "2026-07-27", 0), 0);
+});
+
+test("missedSessionsInWindow with no active plan is 0, not an error", () => {
+  assert.equal(missedSessionsInWindow(null, [], "2026-07-27", 7), 0);
+});
+
+test("missedSessionsInWindow is 0 when everything scheduled was logged", () => {
+  const sessions = [
+    sess("2026-07-20", [s("A", { reps: 5, weight: 50 })]),
+    sess("2026-07-22", [s("A", { reps: 5, weight: 50 })]),
+    sess("2026-07-24", [s("A", { reps: 5, weight: 50 })]),
+  ];
+  assert.equal(missedSessionsInWindow(plan, sessions, "2026-07-27", 7), 0);
+});
