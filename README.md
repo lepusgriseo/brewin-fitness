@@ -10,6 +10,11 @@ every set you actually logged — as notes, with the charts drawn from them.
 - **Set logging for more than barbells.** Strength (weight × reps), calisthenics (reps, assisted or
   weighted), cardio (distance, duration, pace) and vitals, each with the fields that make sense for
   it rather than one shape forced on all four. Estimated one-rep max is derived where it applies.
+- **A tally for small sets through the day** — ten push-ups every waking hour, say. One tap per set
+  from the dashboard, a quick-log window, or a per-exercise command on the phone's toolbar; a strip of
+  waking hours shows which hours are done. Any catalogue exercise can be tallied (reps, seconds or km).
+  A day's tally is one session note of `kind: tally` with each set timestamped; it never counts as a
+  planned session, a "last time" or a record, and charts on its own as *Daily tally*.
 - **Progression charts** drawn as inline SVG from the logged sets — no chart library, no network, and
   they render the same on mobile.
 - **A library view** for editing exercises, routines and plans without hand-writing frontmatter, with
@@ -35,12 +40,12 @@ Old sessions are moved to an archive folder by a command rather than deleted.
 
 Four views — dashboard, library, progression, and the session logger — on the `dumbbell`,
 `plus-circle`, `library` and `line-chart` ribbon icons. Commands: open each view, *Start a session*,
-*Start today's scheduled session*, new exercise / routine / plan / activity, *Log wellness*, and
+*Start today's scheduled session*, *Quick tally…* and one *Tally <exercise>* per pinned exercise, new exercise / routine / plan / activity, *Log wellness*, and
 *Archive old sessions*.
 
 Settings cover the five folders, the active plan, weight and distance units, the first day of the
 week, how many weeks the charts cover, the muscle-group / equipment / exercise-type vocabularies,
-the day-notes folder, and the shared backlog folder.
+the day-notes folder, the shared backlog folder, and the tally's waking hours.
 
 ## Installing
 

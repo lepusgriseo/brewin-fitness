@@ -36,6 +36,7 @@ function setFromObject(raw: unknown): LoggedSet | null {
     ascent: num(o.ascent),
     hr: num(o.hr),
     done: o.done === true || String(o.done).toLowerCase() === "true",
+    at: typeof o.at === "string" && /^\d{1,2}:\d{2}$/.test(o.at) ? o.at : null,
   };
 }
 
@@ -55,6 +56,7 @@ export function sessionFromFrontmatter(fm: Record<string, unknown>, path: string
   const sets = list.map(setFromObject).filter((s): s is LoggedSet => s != null);
   return {
     path,
+    kind: String(fm.kind ?? "").toLowerCase() === "tally" ? "tally" : "workout",
     date: coerceISO(fm.date) ?? basename.slice(0, 10),
     routine: parseWikiLink(fm.routine),
     plan: parseWikiLink(fm.plan),
@@ -78,6 +80,7 @@ export function setToObject(set: LoggedSet): Record<string, unknown> {
   if (set.ascent != null) o.ascent = set.ascent;
   if (set.hr != null) o.hr = set.hr;
   o.done = set.done;
+  if (set.at) o.at = set.at;
   return o;
 }
 
@@ -93,6 +96,7 @@ export function vitalsToObject(v: SessionVitals): Record<string, unknown> {
 
 export function applySessionToFrontmatter(fm: Record<string, unknown>, session: Session): void {
   ensureTag(fm, SESSION_TAG);
+  if (session.kind === "tally") fm.kind = "tally";
   fm.date = session.date;
   if (session.routine) fm.routine = toWikiLink(session.routine);
   if (session.plan) fm.plan = toWikiLink(session.plan);

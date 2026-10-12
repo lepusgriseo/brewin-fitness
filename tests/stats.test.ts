@@ -87,3 +87,9 @@ test("missedSessionsInWindow is 0 when everything scheduled was logged", () => {
   ];
   assert.equal(missedSessionsInWindow(plan, sessions, "2026-07-27", 7), 0);
 });
+
+test("personalRecords: tally sets are not best efforts", () => {
+  const tally: Session = { ...sess("2026-10-06", [s("Squat", { reps: 15 })]), kind: "tally", routine: null };
+  const prs = personalRecords([sess("2026-10-01", [s("Squat", { reps: 12 })]), tally], "Squat");
+  assert.deepEqual(prs.map((p) => [p.dateISO, p.value]), [["2026-10-01", 12]]);
+});

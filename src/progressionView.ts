@@ -1,7 +1,7 @@
 import { ItemView, setIcon, WorkspaceLeaf } from "obsidian";
 import type BrewinFitnessPlugin from "./main";
 import { renderBarChart, renderLineChart } from "./charts";
-import { exerciseSeries, routineSeries } from "./progression";
+import { exerciseSeries, routineSeries, setsForExercise } from "./progression";
 import { personalRecords, planAdherence, PRKind, sessionVolume } from "./stats";
 import { ACTIVITY_METRICS, ActivityMetric, activitySeries, activityTypes } from "./activityStats";
 import { formatPaceSec } from "./activity";
@@ -23,6 +23,7 @@ const EX_METRICS: { key: ExerciseMetric; label: string; prKind?: PRKind }[] = [
   { key: "duration", label: "Hold (s)", prKind: "hold" },
   { key: "distance", label: "Distance", prKind: "distance" },
   { key: "pace", label: "Pace", prKind: "pace" },
+  { key: "tally", label: "Daily tally" },
 ];
 
 /**
@@ -144,7 +145,9 @@ export class ProgressionView extends ItemView {
     }
     if (!this.exercise) this.exercise = catalog[0].name;
     const type = this.plugin.exercises.getByName(this.exercise)?.measurementType ?? "bodyweight-reps";
-    const allowed = METRICS_FOR[type];
+    // "Daily tally" is offered for an exercise once it has been tallied.
+    const tallied = this.plugin.sessions.getSessions().some((s) => s.kind === "tally" && setsForExercise(s, this.exercise).length > 0);
+    const allowed: ExerciseMetric[] = tallied ? [...METRICS_FOR[type], "tally"] : METRICS_FOR[type];
     if (!allowed.includes(this.exMetric)) this.exMetric = allowed[0];
 
     const bar = root.createDiv({ cls: "brewin-fitness-toolbar" });
@@ -178,7 +181,7 @@ export class ProgressionView extends ItemView {
 
     const yFormat = this.exMetric === "pace" ? (n: number) => formatPace(n) : (n: number) => String(Math.round(n * 10) / 10);
     const chart = root.createDiv({ cls: "brewin-fitness-chart-wrap" });
-    renderLineChart(chart, { name: this.exercise, points }, { xFormat: this.xFormat, yFormat, includeZero: this.exMetric === "volume" });
+    renderLineChart(chart, { name: this.exercise, points }, { xFormat: this.xFormat, yFormat, includeZero: this.exMetric === "volume" || this.exMetric === "tally" });
 
     this.renderPRSummary(root);
   }
@@ -261,7 +264,7 @@ export class ProgressionView extends ItemView {
     for (let w = weeks - 1; w >= 0; w--) {
       const end = shiftISO(today, -w * 7)!;
       const start = shiftISO(end, -6)!;
-      const vol = sessions.filter((s) => s.date >= start && s.date <= end).reduce((a, s) => a + sessionVolume(s), 0);
+      const vol = sessions.filter((s) => s.kind !== "tally" && s.date >= start && s.date <= end).reduce((a, s) => a + sessionVolume(s), 0);
       volPoints.push({ x: parseISO(end)!.getTime(), y: Math.round(vol), label: end });
     }
     const chart2 = root.createDiv({ cls: "brewin-fitness-chart-wrap" });

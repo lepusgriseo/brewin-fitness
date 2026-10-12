@@ -38,6 +38,9 @@ export function personalRecords(sessions: Session[], exerciseName: string): PR[]
   const best: Partial<Record<PRKind, number>> = {};
 
   for (const session of sortByDate(sessions)) {
+    // A record is a best effort. Tally sets are deliberately easy ones, kept out like they are
+    // kept out of "what to beat".
+    if (session.kind === "tally") continue;
     for (const set of session.sets) {
       if (!sameLink(set.exercise, exerciseName)) continue;
       const type = inferMeasurement(set);
@@ -88,6 +91,9 @@ export interface Adherence {
  * abandoned without a single value is not training.
  */
 export function sessionCounts(s: Session): boolean {
+  // A tally is work, but not a session the plan asked for: ten push-ups on the hour must never
+  // tick off a missed evening workout in adherence or in the shared backlog.
+  if (s.kind === "tally") return false;
   return s.status === "complete" || s.sets.some(hasResult);
 }
 

@@ -124,8 +124,9 @@ export function benchmarkFor(
   beforeISO: string,
   refDistance: number | null = null
 ): Benchmark {
+  // Tallies are left out: ten reps on the hour is not "last time" for a max test or a working set.
   const earlier = sessions
-    .filter((s) => s.date < beforeISO && setsOf(s, exercise).some(hasValue))
+    .filter((s) => s.kind !== "tally" && s.date < beforeISO && setsOf(s, exercise).some(hasValue))
     .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
 
   const last = earlier[0] ?? null;

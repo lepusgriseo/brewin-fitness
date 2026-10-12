@@ -53,3 +53,35 @@ test("setsForExercise ignores unrelated and empty sets", () => {
   const sess = session("2026-07-01", "Upper", [s("Bench", { reps: 5, weight: 60 }), s("Squat", { reps: 5, weight: 100 }), s("Bench", {})]);
   assert.equal(setsForExercise(sess, "Bench").length, 1);
 });
+
+// A day of ten-rep tally sets either side of a 40-rep test: the workout chart must not dip to 10,
+// and the tally gets a chart of its own — the day's total.
+const tallyDay = (date: string, reps: number[]): Session => ({
+  ...session(date, "", reps.map((r) => s("Push-up", { reps: r }))),
+  routine: null,
+  kind: "tally",
+  status: "active",
+});
+const withTallies: Session[] = [
+  session("2026-10-05", "PT Test", [s("Push-up", { reps: 40 })]),
+  tallyDay("2026-10-06", [10, 10, 12]),
+  tallyDay("2026-10-07", [10, 10]),
+  session("2026-10-12", "PT Test", [s("Push-up", { reps: 42 })]),
+];
+
+test("tally days never draw on a workout chart", () => {
+  const top = exerciseSeries(withTallies, "Push-up", "reps");
+  assert.deepEqual(top.map((p) => [p.label, p.y]), [["2026-10-05", 40], ["2026-10-12", 42]]);
+  const volume = exerciseSeries(withTallies, "Push-up", "volume");
+  assert.deepEqual(volume.map((p) => p.label), ["2026-10-05", "2026-10-12"]);
+});
+
+test("the Daily tally chart is each tally day's total, and only that", () => {
+  const daily = exerciseSeries(withTallies, "Push-up", "tally");
+  assert.deepEqual(daily.map((p) => [p.label, p.y]), [["2026-10-06", 32], ["2026-10-07", 20]]);
+});
+
+test("lastPerformance skips a tally: last time is the last workout", () => {
+  const last = lastPerformance(withTallies, "Push-up", "2026-10-12");
+  assert.deepEqual(last.map((x) => x.reps), [40]);
+});

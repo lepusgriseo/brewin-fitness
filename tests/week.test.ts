@@ -112,3 +112,13 @@ test("an abandoned PT test with only its seeded distance is not training", () =>
   const a = planAdherence(plan, [s], "2026-10-12", "2026-10-12");
   assert.equal(a.completed, 0, "the backlog must still count it as missed");
 });
+
+test("a day's tally never stands in for a planned session", () => {
+  const tally: Session = { ...sess("2026-10-12", "Daily Tally"), kind: "tally", routine: null };
+  assert.equal(sessionCounts(tally), false);
+  // Monday has two slots; only the tally was logged: nothing is done.
+  const a = planAdherence(plan, [tally], "2026-10-12", "2026-10-12");
+  assert.equal(a.completed, 0);
+  const week = weekStatus(plan, [tally], "2026-10-12", 1);
+  assert.equal(week[0].extras.length, 0, "and it is not an unplanned extra either");
+});

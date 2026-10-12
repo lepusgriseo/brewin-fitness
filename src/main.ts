@@ -19,6 +19,9 @@ import { SessionModal } from "./sessionModal";
 import { ConfirmModal } from "./confirmModal";
 import { shiftISO, todayISO } from "./dates";
 import { Exercise } from "./types";
+import { TallyStore } from "./tallyStore";
+import { TallyModal } from "./tallyModal";
+import { formatTally, tallyAmount, tallyDay } from "./tally";
 
 export default class BrewinFitnessPlugin extends Plugin {
   settings!: BrewinFitnessSettings;
@@ -28,6 +31,10 @@ export default class BrewinFitnessPlugin extends Plugin {
   sessions!: SessionStore;
   activities!: ActivityStore;
   backlog!: BacklogStore;
+  tallies!: TallyStore;
+  /** Commands registered for tallied exercises, so unpinning one removes its command. */
+  private tallyCommandIds = new Set<string>();
+  private lastTallyTap = new Map<string, number>();
   private refreshQueued = false;
 
   async onload(): Promise<void> {
@@ -36,6 +43,7 @@ export default class BrewinFitnessPlugin extends Plugin {
     this.routines = new RoutineStore(this.app, this.settings);
     this.plans = new PlanStore(this.app, this.settings);
     this.sessions = new SessionStore(this.app, this.settings);
+    this.tallies = new TallyStore(this.app, this.settings, this.sessions);
     this.activities = new ActivityStore(this.app, this.settings);
     this.backlog = new BacklogStore(this.app, this.settings);
 
@@ -54,6 +62,9 @@ export default class BrewinFitnessPlugin extends Plugin {
     this.addCommand({ id: "brewin-fitness-library", name: "Open library (edit exercises, routines, plans)", callback: () => this.activateLibrary() });
     this.addCommand({ id: "brewin-fitness-start-session", name: "Start a session", callback: () => this.startSessionFlow() });
     this.addCommand({ id: "brewin-fitness-start-today", name: "Start today's scheduled session", callback: () => this.startScheduledToday() });
+    // Quick log for the mobile toolbar: one tap opens it, one tap per exercise.
+    this.addCommand({ id: "brewin-fitness-tally", name: "Quick tally…", icon: "plus-circle", callback: () => new TallyModal(this.app, this).open() });
+    this.syncTallyCommands();
     this.addCommand({
       id: "brewin-fitness-new-exercise",
       name: "New exercise",
@@ -103,6 +114,7 @@ export default class BrewinFitnessPlugin extends Plugin {
     // editing any note — or a sync landing — rebuilt the dashboard and threw you back to its top.
     const onVaultChange = (file: TAbstractFile, oldPath?: string) => {
       if (file.path === this.backlog.notePath) return;
+      this.tallies?.noteChanged(file.path);
       if (!this.isOurs(file.path) && !(oldPath && this.isOurs(oldPath))) return;
       this.queueRefresh();
     };
@@ -140,6 +152,60 @@ export default class BrewinFitnessPlugin extends Plugin {
       const db = last.get(b.name.toLowerCase()) ?? "";
       return da === db ? a.name.localeCompare(b.name) : da < db ? 1 : -1;
     });
+  }
+
+  /**
+   * Log one tally set now. With no amount, it repeats what was tallied last for that exercise
+   * (10 by default), so the hourly ten is a single tap.
+   */
+  async logTally(name: string, amount?: number): Promise<void> {
+    const ex = this.exercises.getByName(name);
+    const type = ex?.measurementType ?? "bodyweight-reps";
+    const label = ex?.name ?? name;
+    // A double tap is nearly always one set tapped twice; "Undo last" covers the rest.
+    const key = label.toLowerCase();
+    const now = Date.now();
+    if (now - (this.lastTallyTap.get(key) ?? 0) < 700) return;
+    this.lastTallyTap.set(key, now);
+
+    const n = amount ?? tallyAmount(this.tallies.history(), label, type);
+    // The day in memory changes now and the note follows, so the screen answers the tap at once.
+    const saved = this.tallies.add(label, type, n);
+    const t = tallyDay(this.tallies.day(), label, type);
+    if (this.settings.restVibrate) {
+      try {
+        navigator.vibrate?.(12);
+      } catch {
+        /* iOS has no vibrate */
+      }
+    }
+    new Notice(`+${formatTally(n, type)} ${label} · ${formatTally(t.total, type)} today`, 2500);
+    this.refreshDashboards();
+    try {
+      await saved;
+    } catch (e) {
+      new Notice(`That ${label} set was not saved: ${e instanceof Error ? e.message : String(e)}`);
+      this.refreshDashboards();
+    }
+  }
+
+  /**
+   * One command per tallied exercise — "Tally Push-up" — so a single mobile-toolbar tap logs a
+   * set. Kept in step with the pinned list: pinning adds a command, unpinning removes it.
+   */
+  syncTallyCommands(): void {
+    const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+    const wanted = new Map(this.settings.tallyExercises.map((name) => [`brewin-fitness-tally-${slug(name)}`, name]));
+    for (const id of [...this.tallyCommandIds]) {
+      if (wanted.has(id)) continue;
+      if (typeof this.removeCommand === "function") this.removeCommand(id); // Obsidian 1.7.2+
+      this.tallyCommandIds.delete(id);
+    }
+    for (const [id, name] of wanted) {
+      if (this.tallyCommandIds.has(id)) continue;
+      this.addCommand({ id, name: `Tally ${name}`, icon: "plus", callback: () => void this.logTally(name) });
+      this.tallyCommandIds.add(id);
+    }
   }
 
   /** Choose the plan that drives the schedule. One tap from the dashboard instead of three screens. */

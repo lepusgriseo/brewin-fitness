@@ -191,3 +191,11 @@ test("benchmark values print in their own units", async () => {
   assert.equal(formatBeat(601 / 2.04, "pace"), "4:55/km");
   assert.equal(formatBeat(2.04, "distance"), "2.04 km");
 });
+
+test("tally sets are never 'last time' for a workout", () => {
+  const tally = { ...session("2026-10-11", [set({ exercise: "Push-up", reps: 10 })]), kind: "tally" as const };
+  const workout = session("2026-10-05", [set({ exercise: "Push-up", reps: 25 })]);
+  const b = benchmarkFor([workout, tally], "Push-up", "bodyweight-reps", false, "2026-10-12");
+  assert.equal(b.lastDate, "2026-10-05", "the hourly tens are not the number to beat");
+  assert.equal(b.target, 25);
+});

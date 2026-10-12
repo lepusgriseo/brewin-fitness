@@ -46,6 +46,13 @@ export interface BrewinFitnessSettings {
    * main area — the right sidebar is a drawer there, which is how the dashboard ended up hidden in it.
    */
   dashboardInSidebar: boolean;
+
+  // ── Tally ──────────────────────────────────────────────────────────────────
+  /** Exercises with a tally button on the dashboard — e.g. push-ups and squats every hour. */
+  tallyExercises: string[];
+  /** Waking hours, for the hour strip: a set can fall in [start, end). */
+  tallyDayStart: string;
+  tallyDayEnd: string;
 }
 
 export const DEFAULT_SETTINGS: BrewinFitnessSettings = {
@@ -88,6 +95,10 @@ export const DEFAULT_SETTINGS: BrewinFitnessSettings = {
   keepScreenOn: true,
   weightStep: 2.5,
   dashboardInSidebar: false,
+  tallyExercises: ["Push-up", "Squat"],
+  // Reveille is 06:00 and lights-out 22:00 in the calendar, so those are the waking hours.
+  tallyDayStart: "06:00",
+  tallyDayEnd: "22:00",
 };
 
 export class BrewinFitnessSettingTab extends PluginSettingTab {
@@ -221,6 +232,24 @@ export class BrewinFitnessSettingTab extends PluginSettingTab {
     toggle("Keep screen on during a session", "Stops the phone locking between sets while an unfinished session is open.", "keepScreenOn");
     number("Weight step", "How much one press of the weight stepper adds or removes.", "weightStep", 0.25, 25);
     toggle("Dashboard in the right sidebar (desktop)", "Phones always open it in the main area.", "dashboardInSidebar");
+
+    containerEl.createEl("h3", { text: "Tally" });
+    containerEl.createEl("p", {
+      cls: "setting-item-description",
+      text: "Small sets through the day — ten push-ups every waking hour, say. Pin exercises from the dashboard's Tally card; the hour strip covers your waking hours.",
+    });
+    const clock = (name: string, key: "tallyDayStart" | "tallyDayEnd") =>
+      new Setting(containerEl).setName(name).addText((t) =>
+        t.setPlaceholder("HH:MM").setValue(this.plugin.settings[key]).onChange(async (v) => {
+          if (/^\d{1,2}:\d{2}$/.test(v.trim())) {
+            this.plugin.settings[key] = v.trim().padStart(5, "0");
+            await this.plugin.saveSettings();
+            this.plugin.refreshViews();
+          }
+        })
+      );
+    clock("Day starts", "tallyDayStart");
+    clock("Day ends", "tallyDayEnd");
 
     containerEl.createEl("h3", { text: "Catalog vocabularies" });
     list("Muscle groups", "Offered in the exercise editor.", "muscleGroups");

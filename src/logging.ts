@@ -14,7 +14,7 @@
 import { LoggedSet, MeasurementType, RoutineExercise } from "./types";
 
 /** The numeric fields of a set — everything a box can hold. */
-export type NumField = Exclude<keyof LoggedSet, "exercise" | "done">;
+export type NumField = Exclude<keyof LoggedSet, "exercise" | "done" | "at">;
 
 /**
  * The rep count a free-text target prescribes, or null when it is not one.

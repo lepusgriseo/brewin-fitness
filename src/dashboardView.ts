@@ -7,6 +7,7 @@ import { exerciseProgress } from "./logging";
 import { inferMeasurement } from "./setMetrics";
 import { sameLink } from "./links";
 import { SessionModal } from "./sessionModal";
+import { renderTallyPanel } from "./tallyPanel";
 import { Session } from "./types";
 import { weeklyActivitySummary, weekDailyPoints, WeekSummary } from "./activityStats";
 import { Activity } from "./activity";
@@ -47,6 +48,7 @@ export class DashboardView extends ItemView {
     this.sessions = this.plugin.sessions.getSessions();
     this.renderToolbar(root);
     this.renderToday(root, today);
+    this.renderTally(root);
     this.renderWeek(root, today);
     this.renderBenchmarks(root, today);
     this.renderRecent(root);
@@ -102,7 +104,8 @@ export class DashboardView extends ItemView {
       const b = row.createEl("button", { cls: logged?.status === "complete" ? "" : "mod-cta", text: logged ? (logged.status === "complete" ? "Open" : "Continue") : "Start" });
       b.addEventListener("click", () => (logged ? this.plugin.openSession(logged.path) : this.plugin.startScheduledRoutine(routine, today)));
     }
-    for (const s of this.sessions.filter((x) => x.date === today)) {
+    // The day's tally has its own card; it is not an unplanned session.
+    for (const s of this.sessions.filter((x) => x.date === today && x.kind !== "tally")) {
       if (s.routine && slots.some((r) => sameLink(r, s.routine))) continue;
       const row = card.createDiv({ cls: "brewin-fitness-today-slot is-extra" });
       const info = row.createDiv({ cls: "brewin-fitness-today-info" });
@@ -110,6 +113,12 @@ export class DashboardView extends ItemView {
       info.createDiv({ cls: "brewin-fitness-today-flag", text: s.status === "complete" ? "extra · done" : "extra · " + this.progressText(s) });
       row.createEl("button", { text: "Open" }).addEventListener("click", () => this.plugin.openSession(s.path));
     }
+  }
+
+  /** Small sets through the day — one tap per set, with the hours that are done filled in. */
+  private renderTally(root: HTMLElement): void {
+    root.createDiv({ cls: "brewin-fitness-section-header", text: "Tally · today" });
+    renderTallyPanel(root, this.plugin, () => this.render(), { week: true });
   }
 
   private progressText(s: Session): string {

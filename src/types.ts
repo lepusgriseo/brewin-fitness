@@ -22,7 +22,8 @@ export type Weekday =
   | "sunday";
 
 /** A metric that a progression chart can plot for one exercise over time. */
-export type ExerciseMetric = "weight" | "e1rm" | "volume" | "reps" | "duration" | "distance" | "pace";
+/** `tally` is a day's total of tallied sets — reps, seconds or km — charted apart from workouts. */
+export type ExerciseMetric = "weight" | "e1rm" | "volume" | "reps" | "duration" | "distance" | "pace" | "tally";
 
 /** A metric a routine/plan progression chart can plot per session. */
 export type SessionMetric = "volume" | "duration";
@@ -103,6 +104,8 @@ export interface LoggedSet {
   ascent: number | null; // metres (cardio)
   hr: number | null; // bpm (cardio, per-set)
   done: boolean;
+  /** "HH:MM" the set was logged — kept for tally sets, which are spread through a day. */
+  at?: string | null;
 }
 
 /** Manually entered session-level vitals. Keys map cleanly onto a future Garmin import. */
@@ -114,8 +117,17 @@ export interface SessionVitals {
   totalTime: number | null; // minutes
 }
 
+/**
+ * `tally` is a day's running count of small sets — ten push-ups an hour, say — rather than a
+ * scheduled workout. It is real work, so it charts; but it never stands in for a planned session,
+ * and it is never "last time" for a workout's numbers.
+ */
+export type SessionKind = "workout" | "tally";
+
 export interface Session {
   path: string;
+  /** Absent in notes written before tallies existed, which are all workouts. */
+  kind?: SessionKind;
   date: string; // ISO YYYY-MM-DD
   routine: string | null; // wikilink basename
   plan: string | null; // wikilink basename

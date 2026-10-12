@@ -39,6 +39,9 @@ export function sessionValue(sets: LoggedSet[], metric: ExerciseMetric): number 
       const paces = sets.map((s) => setPace(s)).filter((p): p is number => p != null);
       return paces.length ? Math.min(...paces) : null; // faster (lower) is better
     }
+    case "tally":
+      // A tally set carries one amount — reps, seconds or km — so the day is their sum.
+      return sum(sets.map((s) => s.reps ?? s.duration ?? s.distance ?? 0));
   }
 }
 
@@ -53,7 +56,11 @@ function primaryMetricWeight(s: LoggedSet): number {
  */
 export function exerciseSeries(sessions: Session[], exerciseName: string, metric: ExerciseMetric): ChartPoint[] {
   const points: ChartPoint[] = [];
+  // Tallies chart on their own ("tally"), never as a workout's top set: days of ten-rep sets
+  // would read as a collapse between 40-rep tests.
+  const wantTally = metric === "tally";
   for (const session of sortByDate(sessions)) {
+    if ((session.kind === "tally") !== wantTally) continue;
     const sets = setsForExercise(session, exerciseName);
     const v = sessionValue(sets, metric);
     if (v == null) continue;
@@ -84,7 +91,7 @@ export function routineSeries(sessions: Session[], routineName: string, metric: 
 export function lastPerformance(sessions: Session[], exerciseName: string, beforeISO: string): LoggedSet[] {
   let best: Session | null = null;
   for (const s of sessions) {
-    if (s.date >= beforeISO) continue;
+    if (s.kind === "tally" || s.date >= beforeISO) continue;
     if (!setsForExercise(s, exerciseName).length) continue;
     if (!best || s.date > best.date) best = s;
   }
