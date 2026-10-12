@@ -59,6 +59,25 @@ export function scheduleToObject(schedule: PlanSchedule): Record<string, string 
   return o;
 }
 
+/**
+ * The `schedule:` block for a newly created plan note, as YAML lines. A two-session day becomes a
+ * list; a single session stays a quoted string, matching what processFrontMatter writes later.
+ */
+export function scheduleYamlLines(schedule: PlanSchedule): string[] {
+  const sched = scheduleToObject(schedule);
+  const lines = ["schedule:"];
+  for (const day of Object.keys(sched)) {
+    const v = sched[day];
+    if (Array.isArray(v)) {
+      lines.push(`  ${day}:`);
+      for (const item of v) lines.push(item === "rest" ? "    - rest" : `    - "${item}"`);
+    } else {
+      lines.push(`  ${day}: ${v ? `"${v}"` : '""'}`);
+    }
+  }
+  return lines;
+}
+
 export function applyPlanToFrontmatter(fm: Record<string, unknown>, plan: Plan): void {
   ensureTag(fm, PLAN_TAG);
   fm.schedule = scheduleToObject(plan.schedule);

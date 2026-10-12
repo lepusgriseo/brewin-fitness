@@ -1,4 +1,4 @@
-import { Notice, Plugin, TAbstractFile, TFile, WorkspaceLeaf } from "obsidian";
+import { Menu, Notice, Platform, Plugin, TAbstractFile, TFile, WorkspaceLeaf } from "obsidian";
 import { BrewinFitnessSettings, BrewinFitnessSettingTab, DEFAULT_SETTINGS } from "./settings";
 import { ExerciseStore } from "./exerciseStore";
 import { RoutineStore } from "./routineStore";
@@ -18,6 +18,7 @@ import { PlanModal } from "./planModal";
 import { SessionModal } from "./sessionModal";
 import { ConfirmModal } from "./confirmModal";
 import { shiftISO, todayISO } from "./dates";
+import { Exercise } from "./types";
 
 export default class BrewinFitnessPlugin extends Plugin {
   settings!: BrewinFitnessSettings;
@@ -82,21 +83,96 @@ export default class BrewinFitnessPlugin extends Plugin {
 
     this.addSettingTab(new BrewinFitnessSettingTab(this.app, this));
 
+    // A phone restores its layout from its own workspace file, so a dashboard saved in the right
+    // drawer by an earlier version would sit there until next opened. Clear it out on load; the
+    // next "Open dashboard" puts it in the main area.
+    this.app.workspace.onLayoutReady(() => {
+      if (!Platform.isMobile) return;
+      const { workspace } = this.app;
+      for (const leaf of workspace.getLeavesOfType(FITNESS_DASHBOARD_VIEW_TYPE)) {
+        const root = leaf.getRoot();
+        if (root === workspace.leftSplit || root === workspace.rightSplit) leaf.detach();
+      }
+    });
+
     // Refresh dashboards/progression when notes change. Session views manage their own state.
     // Skip our own Fitness Backlog.md — otherwise writing it would re-trigger this listener,
     // recompute it again, write again, forever.
-    const onVaultChange = (file: TAbstractFile) => {
+    //
+    // Only changes under the plugin's own folders count. Listening to the whole vault meant that
+    // editing any note — or a sync landing — rebuilt the dashboard and threw you back to its top.
+    const onVaultChange = (file: TAbstractFile, oldPath?: string) => {
       if (file.path === this.backlog.notePath) return;
+      if (!this.isOurs(file.path) && !(oldPath && this.isOurs(oldPath))) return;
       this.queueRefresh();
     };
-    this.registerEvent(this.app.metadataCache.on("changed", onVaultChange));
-    this.registerEvent(this.app.vault.on("create", onVaultChange));
-    this.registerEvent(this.app.vault.on("delete", onVaultChange));
-    this.registerEvent(this.app.vault.on("rename", onVaultChange));
+    this.registerEvent(this.app.metadataCache.on("changed", (f) => onVaultChange(f)));
+    this.registerEvent(this.app.vault.on("create", (f) => onVaultChange(f)));
+    this.registerEvent(this.app.vault.on("delete", (f) => onVaultChange(f)));
+    this.registerEvent(this.app.vault.on("rename", (f, old) => onVaultChange(f, old)));
   }
 
   onunload(): void {
     // Leaves are cleaned up by Obsidian.
+  }
+
+  private isOurs(path: string): boolean {
+    const s = this.settings;
+    return [s.plansFolder, s.routinesFolder, s.exercisesFolder, s.sessionsFolder, s.activitiesFolder].some(
+      (folder) => folder && (path === `${folder}.md` || path.startsWith(`${folder}/`))
+    );
+  }
+
+  /**
+   * The catalog with what you have actually done recently at the top, so a picker opens on the
+   * exercises you are likely to want rather than on "Archer Push-up".
+   */
+  exercisesByRecency(): Exercise[] {
+    const last = new Map<string, string>();
+    for (const s of this.sessions.getSessions()) {
+      for (const set of s.sets) {
+        const k = set.exercise.toLowerCase();
+        if ((last.get(k) ?? "") < s.date) last.set(k, s.date);
+      }
+    }
+    return this.exercises.getExercises().sort((a, b) => {
+      const da = last.get(a.name.toLowerCase()) ?? "";
+      const db = last.get(b.name.toLowerCase()) ?? "";
+      return da === db ? a.name.localeCompare(b.name) : da < db ? 1 : -1;
+    });
+  }
+
+  /** Choose the plan that drives the schedule. One tap from the dashboard instead of three screens. */
+  choosePlan(evt: MouseEvent): void {
+    const menu = new Menu();
+    const active = this.settings.activePlanPath;
+    for (const p of this.plans.getPlans()) {
+      menu.addItem((i) =>
+        i
+          .setTitle(p.name)
+          .setChecked(p.path === active)
+          .onClick(async () => {
+            this.plans.setActivePath(p.path);
+            await this.saveSettings();
+            this.queueRefresh();
+            new Notice(`Active plan: ${p.name}`);
+          })
+      );
+    }
+    menu.addSeparator();
+    menu.addItem((i) =>
+      i.setTitle("New plan…").setIcon("plus").onClick(() => new PlanModal(this.app, this, () => this.refreshViews()).open())
+    );
+    if (active) {
+      menu.addItem((i) =>
+        i.setTitle("No active plan").setIcon("x").onClick(async () => {
+          this.plans.setActivePath("");
+          await this.saveSettings();
+          this.queueRefresh();
+        })
+      );
+    }
+    menu.showAtMouseEvent(evt);
   }
 
   // ── Session flows ────────────────────────────────────────────────────────
@@ -148,9 +224,9 @@ export default class BrewinFitnessPlugin extends Plugin {
     let leaf = this.app.workspace
       .getLeavesOfType(FITNESS_SESSION_VIEW_TYPE)
       .find((l) => (l.view as SessionView).getState().path === path);
-    if (!leaf) leaf = this.app.workspace.getLeaf(true);
+    if (!leaf) leaf = this.app.workspace.getLeaf("tab");
     await leaf.setViewState({ type: FITNESS_SESSION_VIEW_TYPE, state: { path }, active: true });
-    this.app.workspace.revealLeaf(leaf);
+    await this.app.workspace.revealLeaf(leaf);
   }
 
   openFile(path: string): void {
@@ -175,25 +251,42 @@ export default class BrewinFitnessPlugin extends Plugin {
   // ── View activation ──────────────────────────────────────────────────────
 
   async activateDashboard(): Promise<void> {
-    await this.reveal(FITNESS_DASHBOARD_VIEW_TYPE, false);
+    // On a phone the right sidebar is a drawer, so a dashboard opened there was hidden behind a
+    // swipe. Phones always get the main area; desktops keep the sidebar only if asked for.
+    const sidebar = this.settings.dashboardInSidebar && !Platform.isMobile;
+    await this.reveal(FITNESS_DASHBOARD_VIEW_TYPE, sidebar ? "sidebar" : "main");
   }
 
   async activateProgression(): Promise<void> {
-    await this.reveal(FITNESS_PROGRESSION_VIEW_TYPE, true);
+    await this.reveal(FITNESS_PROGRESSION_VIEW_TYPE, "main");
   }
 
   async activateLibrary(): Promise<void> {
-    await this.reveal(FITNESS_LIBRARY_VIEW_TYPE, true);
+    await this.reveal(FITNESS_LIBRARY_VIEW_TYPE, "main");
   }
 
-  private async reveal(type: string, mainPane: boolean): Promise<void> {
+  /**
+   * Show a view where it belongs. An existing leaf in the wrong place is closed rather than reused —
+   * otherwise a dashboard saved in the sidebar by an older version would keep reappearing there no
+   * matter what the default became, because Obsidian restores leaves where they were left.
+   */
+  private async reveal(type: string, where: "main" | "sidebar"): Promise<void> {
     const { workspace } = this.app;
-    let leaf = workspace.getLeavesOfType(type)[0];
+    const inSidebar = (l: WorkspaceLeaf) => {
+      const root = l.getRoot();
+      return root === workspace.leftSplit || root === workspace.rightSplit;
+    };
+    const wantSidebar = where === "sidebar";
+    let leaf: WorkspaceLeaf | null = null;
+    for (const l of workspace.getLeavesOfType(type)) {
+      if (inSidebar(l) === wantSidebar && !leaf) leaf = l;
+      else if (inSidebar(l) !== wantSidebar) l.detach();
+    }
     if (!leaf) {
-      leaf = mainPane ? workspace.getLeaf(true) : workspace.getRightLeaf(false) ?? workspace.getLeaf(true);
+      leaf = wantSidebar ? workspace.getRightLeaf(false) ?? workspace.getLeaf("tab") : workspace.getLeaf("tab");
       await leaf.setViewState({ type, active: true });
     }
-    workspace.revealLeaf(leaf);
+    await workspace.revealLeaf(leaf);
   }
 
   refreshViews(): void {
@@ -215,7 +308,7 @@ export default class BrewinFitnessPlugin extends Plugin {
     }
   }
 
-  private queueRefresh(): void {
+  queueRefresh(): void {
     if (this.refreshQueued) return;
     this.refreshQueued = true;
     window.setTimeout(() => {

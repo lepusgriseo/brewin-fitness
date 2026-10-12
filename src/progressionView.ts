@@ -1,4 +1,4 @@
-import { ItemView, WorkspaceLeaf } from "obsidian";
+import { ItemView, setIcon, WorkspaceLeaf } from "obsidian";
 import type BrewinFitnessPlugin from "./main";
 import { renderBarChart, renderLineChart } from "./charts";
 import { exerciseSeries, routineSeries } from "./progression";
@@ -7,7 +7,9 @@ import { ACTIVITY_METRICS, ActivityMetric, activitySeries, activityTypes } from 
 import { formatPaceSec } from "./activity";
 import { formatISO, parseISO, shiftISO, todayISO } from "./dates";
 import { formatPace } from "./setMetrics";
-import { ChartPoint, ExerciseMetric, Session, SessionMetric } from "./types";
+import { ChartPoint, ExerciseMetric, MeasurementType, Session, SessionMetric } from "./types";
+import { ExercisePicker } from "./exercisePicker";
+import { formatClock } from "./logging";
 
 export const FITNESS_PROGRESSION_VIEW_TYPE = "brewin-fitness-progression";
 
@@ -22,6 +24,17 @@ const EX_METRICS: { key: ExerciseMetric; label: string; prKind?: PRKind }[] = [
   { key: "distance", label: "Distance", prKind: "distance" },
   { key: "pace", label: "Pace", prKind: "pace" },
 ];
+
+/**
+ * The metrics that mean something for each kind of exercise. Offering "Est. 1RM" for push-ups — the
+ * old default for everything — produced an empty chart for nearly every exercise actually logged.
+ */
+const METRICS_FOR: Record<MeasurementType, ExerciseMetric[]> = {
+  "weighted-reps": ["weight", "e1rm", "reps", "volume"],
+  "bodyweight-reps": ["reps", "volume"],
+  "timed-hold": ["duration"],
+  "cardio-distance": ["pace", "distance"],
+};
 
 export class ProgressionView extends ItemView {
   private mode: Mode = "exercise";
@@ -57,6 +70,7 @@ export class ProgressionView extends ItemView {
 
   render(): void {
     const root = this.contentEl;
+    const scroll = root.scrollTop;
     root.empty();
     root.addClass("brewin-fitness-progression");
 
@@ -73,6 +87,7 @@ export class ProgressionView extends ItemView {
     else if (this.mode === "routine") this.renderRoutine(root);
     else if (this.mode === "activity") this.renderActivity(root);
     else this.renderPlan(root);
+    root.scrollTop = scroll;
   }
 
   private renderActivity(root: HTMLElement): void {
@@ -121,24 +136,31 @@ export class ProgressionView extends ItemView {
   private xFormat = (ms: number) => formatISO(new Date(ms)).slice(5);
 
   private renderExercise(root: HTMLElement): void {
-    const catalog = this.plugin.exercises.getExercises();
+    // Most recently trained first, so the view opens on something with a line on it.
+    const catalog = this.plugin.exercisesByRecency();
     if (!catalog.length) {
       root.createDiv({ cls: "brewin-fitness-empty", text: "No exercises yet." });
       return;
     }
     if (!this.exercise) this.exercise = catalog[0].name;
+    const type = this.plugin.exercises.getByName(this.exercise)?.measurementType ?? "bodyweight-reps";
+    const allowed = METRICS_FOR[type];
+    if (!allowed.includes(this.exMetric)) this.exMetric = allowed[0];
 
     const bar = root.createDiv({ cls: "brewin-fitness-toolbar" });
-    const exSel = bar.createEl("select");
-    catalog.forEach((e) => exSel.createEl("option", { text: e.name, value: e.name }));
-    exSel.value = this.exercise;
-    exSel.addEventListener("change", () => {
-      this.exercise = exSel.value;
-      this.render();
-    });
+    const pick = bar.createEl("button", { cls: "brewin-fitness-picker-btn" });
+    pick.createSpan({ text: this.exercise });
+    setIcon(pick.createSpan(), "search");
+    pick.setAttr("aria-label", "Choose an exercise");
+    pick.addEventListener("click", () =>
+      new ExercisePicker(this.app, catalog, (ex) => {
+        this.exercise = ex.name;
+        this.render();
+      }).open()
+    );
 
     const mSel = bar.createEl("select");
-    EX_METRICS.forEach((m) => mSel.createEl("option", { text: m.label, value: m.key }));
+    EX_METRICS.filter((m) => allowed.includes(m.key)).forEach((m) => mSel.createEl("option", { text: m.label, value: m.key }));
     mSel.value = this.exMetric;
     mSel.addEventListener("change", () => {
       this.exMetric = mSel.value as ExerciseMetric;
@@ -171,7 +193,8 @@ export class ProgressionView extends ItemView {
     for (const [kind, v] of best) {
       const chip = wrap.createDiv({ cls: "brewin-fitness-pr-chip" });
       chip.createSpan({ cls: "brewin-fitness-pr-kind", text: kind });
-      chip.createSpan({ cls: "brewin-fitness-pr-val", text: kind === "pace" ? `${formatPace(v.value)}/km` : String(v.value) });
+      const text = kind === "pace" ? `${formatPace(v.value)}/km` : kind === "hold" ? formatClock(v.value) : String(v.value);
+      chip.createSpan({ cls: "brewin-fitness-pr-val", text });
       chip.createSpan({ cls: "brewin-fitness-pr-date", text: v.dateISO });
     }
   }
@@ -182,7 +205,11 @@ export class ProgressionView extends ItemView {
       root.createDiv({ cls: "brewin-fitness-empty", text: "No routines yet." });
       return;
     }
-    if (!this.routine) this.routine = routines[0].name;
+    if (!this.routine) {
+      // The routine you logged most recently, not the alphabetically first one.
+      const latest = [...this.plugin.sessions.getSessions()].filter((s) => s.routine).sort((a, b) => (a.date < b.date ? 1 : -1))[0];
+      this.routine = latest?.routine && routines.some((r) => r.name === latest.routine) ? latest.routine : routines[0].name;
+    }
 
     const bar = root.createDiv({ cls: "brewin-fitness-toolbar" });
     const rSel = bar.createEl("select");

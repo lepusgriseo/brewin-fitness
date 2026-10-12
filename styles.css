@@ -31,7 +31,7 @@
   align-items: center;
   gap: 8px;
 }
-.brewin-fitness-inline-add {
+.brewin-fitness-section-header .brewin-fitness-inline-add {
   border: none;
   background: transparent;
   color: var(--text-muted);
@@ -40,7 +40,7 @@
   border-radius: 5px;
   line-height: 1.4;
 }
-.brewin-fitness-inline-add:hover {
+.brewin-fitness-section-header .brewin-fitness-inline-add:hover {
   background: var(--background-modifier-hover);
   color: var(--text-normal);
 }
@@ -123,47 +123,179 @@
 }
 .brewin-fitness-today {
   border: 1px solid var(--background-modifier-border);
-  border-radius: 10px;
+  border-radius: 14px;
   background: var(--background-secondary);
   padding: 12px 14px;
   margin: 6px 0 4px;
 }
+.brewin-fitness-today-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
 .brewin-fitness-today-date {
-  font-size: var(--font-ui-smaller);
-  color: var(--text-accent);
-  font-weight: 600;
-}
-.brewin-fitness-today-plan {
-  font-size: var(--font-ui-smaller);
-  color: var(--text-muted);
-  margin-top: 2px;
-}
-.brewin-fitness-today-routine {
   font-size: 1.15em;
-  font-weight: 600;
-  margin: 6px 0 10px;
+  font-weight: 700;
 }
-/* One row per scheduled session, so an AM and a PM session each get their own button. */
+.brewin-fitness-today .brewin-fitness-plan-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  font-size: var(--font-ui-small);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 999px;
+  padding: 2px 10px;
+}
 .brewin-fitness-today-slot {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin: 4px 0;
+  gap: 10px;
+  padding: 10px 0;
+  border-top: 1px solid var(--background-modifier-border);
 }
-.brewin-fitness-today-slot .brewin-fitness-today-routine {
-  margin: 0;
+.brewin-fitness-today-slot:first-of-type {
+  border-top: none;
+}
+.brewin-fitness-today-info {
   flex: 1;
   min-width: 0;
+}
+.brewin-fitness-today-routine {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.brewin-fitness-today-slot.is-done .brewin-fitness-today-routine {
+  color: var(--text-muted);
 }
 .brewin-fitness-today-flag {
   font-size: var(--font-ui-smaller);
   color: var(--text-muted);
-  white-space: nowrap;
+}
+.brewin-fitness-today-slot button {
+  min-height: 40px;
+  min-width: 92px;
 }
 .brewin-fitness-today-rest {
-  font-size: 1.05em;
   color: var(--text-muted);
-  margin: 6px 0 10px;
+  padding: 8px 0 4px;
+}
+.brewin-fitness-start-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.brewin-fitness-tool {
+  width: 40px;
+  height: 36px;
+}
+
+/* The week strip: one column per day, one dot per scheduled session. */
+.brewin-fitness-week {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+  margin: 2px 0 6px;
+}
+.brewin-fitness-week .brewin-fitness-week-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 0 8px;
+  height: auto;
+  min-height: 64px;
+  border-radius: 10px;
+  background: transparent;
+  box-shadow: none;
+  border: 1px solid transparent;
+}
+.brewin-fitness-week .brewin-fitness-week-day.is-today {
+  border-color: var(--interactive-accent);
+  background: var(--background-secondary);
+}
+.brewin-fitness-week-name {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+}
+.brewin-fitness-week-num {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.brewin-fitness-week-dots {
+  display: flex;
+  gap: 3px;
+  min-height: 9px;
+}
+.brewin-fitness-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  box-sizing: border-box;
+}
+.brewin-fitness-dot.is-done {
+  background: var(--interactive-accent);
+}
+.brewin-fitness-dot.is-missed {
+  border: 2px solid var(--text-error);
+}
+.brewin-fitness-dot.is-today {
+  border: 2px solid var(--interactive-accent);
+}
+.brewin-fitness-dot.is-upcoming {
+  border: 2px solid var(--background-modifier-border);
+}
+.brewin-fitness-dot.is-extra {
+  background: var(--text-faint);
+}
+.brewin-fitness-dot.is-rest {
+  width: 12px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--background-modifier-border);
+  margin-top: 3px;
+}
+
+/* Benchmarks: the latest test results against the previous ones. */
+.brewin-fitness-bench {
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 12px;
+  padding: 4px 12px;
+}
+.brewin-fitness-bench-row {
+  display: grid;
+  grid-template-columns: 1fr auto 70px 52px;
+  align-items: baseline;
+  gap: 8px;
+  padding: 7px 0;
+  border-top: 1px solid var(--background-modifier-border);
+}
+.brewin-fitness-bench-row:first-child {
+  border-top: none;
+}
+.brewin-fitness-bench-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.brewin-fitness-bench-val {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.brewin-fitness-bench-row .brewin-fitness-delta {
+  text-align: right;
+}
+.brewin-fitness-bench-date {
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
+  text-align: right;
 }
 .brewin-fitness-recent-row {
   display: flex;
@@ -182,6 +314,11 @@
   font-size: var(--font-ui-smaller);
   flex: 0 0 auto;
 }
+/* A fixed column, so the names line up whatever the date's width. */
+.brewin-fitness-recent-row .brewin-fitness-recent-date {
+  flex: 0 0 52px;
+  font-variant-numeric: tabular-nums;
+}
 .brewin-fitness-recent-name {
   font-weight: 600;
   flex: 1 1 auto;
@@ -197,53 +334,121 @@
 }
 
 /* ── Session logger ────────────────────────────────────────────────────────── */
+/* Built for a thumb: 44px targets, one stepper per row, and the Finish button pinned where the hand
+   already is. Room is left at the bottom so the pinned bar never covers the last set. */
 .brewin-fitness-session {
-  padding: 10px 16px;
-  overflow-y: auto;
-  max-width: 900px;
+  padding: 10px 14px 0;
+  max-width: 720px;
+  margin: 0 auto;
 }
 .brewin-fitness-session-head {
+  margin: 4px 2px 10px;
+}
+.brewin-fitness-session-title {
+  font-size: 1.35em;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.brewin-fitness-session-sub {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
+  flex-wrap: wrap;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  margin-top: 2px;
 }
+.brewin-fitness-session-progress {
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
+  margin-top: 2px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Exercise card */
 .brewin-fitness-ex {
   border: 1px solid var(--background-modifier-border);
-  border-radius: 10px;
-  padding: 10px 12px;
+  border-radius: 12px;
   margin: 10px 0;
   background: var(--background-secondary);
+  overflow: hidden;
+}
+.brewin-fitness-ex.is-finished {
+  background: var(--background-primary);
 }
 .brewin-fitness-ex-head {
   display: flex;
-  align-items: baseline;
-  gap: 10px;
-  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 12px 6px;
+  min-height: 44px;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.brewin-fitness-ex.is-collapsed .brewin-fitness-ex-head {
+  padding-bottom: 12px;
+}
+.brewin-fitness-ex-title {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 .brewin-fitness-ex-name {
   font-weight: 600;
   font-size: 1.05em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.brewin-fitness-ex-tick {
+  color: var(--interactive-accent);
+  display: inline-flex;
+}
+.brewin-fitness-ex-count {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  font-variant-numeric: tabular-nums;
+}
+.brewin-fitness-ex-chevron {
+  color: var(--text-faint);
+  display: inline-flex;
+}
+.brewin-fitness-ex-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  padding: 0 12px 12px 12px;
+  margin-top: -6px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
 }
 .brewin-fitness-ex-target {
+  padding: 0 12px;
   font-size: var(--font-ui-smaller);
   color: var(--text-accent);
 }
 .brewin-fitness-ex-last {
   font-size: var(--font-ui-smaller);
   color: var(--text-muted);
-  margin: 2px 0 8px;
+  margin: 4px 0 6px;
+  padding: 0 12px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 4px 8px;
 }
 .brewin-fitness-last-date {
   font-variant-numeric: tabular-nums;
+  font-weight: 600;
 }
 /* The number to beat. Loud on purpose: it is the reason the line exists. */
 .brewin-fitness-beat {
-  font-weight: 600;
-  padding: 1px 7px;
+  font-weight: 700;
+  padding: 2px 9px;
   border-radius: 10px;
   background: var(--background-modifier-border);
   color: var(--text-normal);
@@ -251,20 +456,19 @@
 }
 .brewin-fitness-beat.beaten {
   background: rgba(70, 167, 88, 0.22);
-  color: var(--text-normal);
 }
 .brewin-fitness-pb {
-  font-size: var(--font-ui-smaller);
   color: var(--text-faint);
   font-variant-numeric: tabular-nums;
 }
-/* Per-set verdict against the same set last time. Arrow plus sign, so the meaning does not rest
-   on colour alone — these are read at a glance, often by someone out of breath. */
+/* Per-set verdict against the same set last time. Arrow plus number, so the meaning does not rest on
+   colour alone — these are read at a glance, often by someone out of breath. */
 .brewin-fitness-delta {
   font-size: var(--font-ui-smaller);
-  font-weight: 600;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+  min-width: 0;
 }
 .brewin-fitness-delta.better {
   color: #3f9e55;
@@ -281,71 +485,169 @@ body.theme-dark .brewin-fitness-delta.better {
 body.theme-dark .brewin-fitness-beat.beaten {
   background: rgba(95, 196, 122, 0.24);
 }
+
+/* Set rows: number · boxes (wrapping) · ✓ · ⋮ */
 .brewin-fitness-sets {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  padding: 0 6px;
 }
 .brewin-fitness-set-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: 22px 1fr 44px 32px;
   align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  padding: 3px 2px;
-  border-radius: 6px;
+  gap: 6px;
+  padding: 5px 4px;
+  border-top: 1px solid var(--background-modifier-border);
 }
-.brewin-fitness-set-row.done {
-  opacity: 0.6;
+.brewin-fitness-set-row:first-child {
+  border-top: none;
+}
+.brewin-fitness-set-row.is-done .brewin-fitness-box input {
+  color: var(--text-muted);
 }
 .brewin-fitness-set-num {
-  color: var(--text-muted);
-  font-size: var(--font-ui-smaller);
-  width: 26px;
-  flex: 0 0 auto;
+  color: var(--text-faint);
+  font-size: var(--font-ui-small);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
 }
-.brewin-fitness-set-field {
+.brewin-fitness-set-fields {
   display: flex;
-  align-items: center;
-  gap: 3px;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
 }
-.brewin-fitness-set-field input {
-  width: 62px;
-  padding: 3px 6px;
-  border-radius: 6px;
+.brewin-fitness-set-main,
+.brewin-fitness-set-extra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+.brewin-fitness-set-extra .brewin-fitness-box input[type="text"] {
+  width: 50px;
+  height: 32px;
+  font-size: var(--font-ui-small);
+}
+.brewin-fitness-box {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: 8px;
+  transition: box-shadow 0.2s ease;
+}
+.brewin-fitness-set-row .brewin-fitness-box input[type="text"] {
+  width: 58px;
+  height: 38px;
+  padding: 0 6px;
+  border-radius: 8px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  font-size: var(--font-ui-medium);
+}
+.brewin-fitness-set-row .brewin-fitness-box.is-time input[type="text"],
+.brewin-fitness-set-row .brewin-fitness-box.is-duration input[type="text"],
+.brewin-fitness-set-row .brewin-fitness-box.is-distance input[type="text"] {
+  width: 68px;
+}
+.brewin-fitness-box input::placeholder {
+  color: var(--text-faint);
+  opacity: 1;
+}
+/* Tapped ✓ on a set with nothing to fill it from: point at the box that needs a number. */
+.brewin-fitness-box.needs-value {
+  box-shadow: 0 0 0 2px var(--interactive-accent);
+}
+.brewin-fitness-step {
+  width: 34px;
+  height: 38px;
+  padding: 0;
+  border-radius: 8px;
+  font-size: 1.2em;
+  font-weight: 600;
+  line-height: 1;
+  touch-action: manipulation;
 }
 .brewin-fitness-set-unit {
   font-size: var(--font-ui-smaller);
   color: var(--text-faint);
 }
-.brewin-fitness-set-done {
-  cursor: pointer;
-  width: 28px;
-  height: 28px;
+.brewin-fitness-set-row .brewin-fitness-set-done {
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
-  border: 1px solid var(--background-modifier-border);
-  background: var(--background-primary);
   padding: 0;
-  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid var(--background-modifier-border);
+  background: var(--background-primary);
+  color: var(--text-faint);
+  box-shadow: none;
+  touch-action: manipulation;
 }
-.brewin-fitness-set-done.done {
+.brewin-fitness-set-row .brewin-fitness-set-done.is-done {
   background: var(--interactive-accent);
+  border-color: var(--interactive-accent);
   color: var(--text-on-accent);
-  border-color: transparent;
 }
-.brewin-fitness-addset {
-  margin-top: 8px;
-  font-size: var(--font-ui-smaller);
+.brewin-fitness-set-menu {
+  width: 32px;
+  height: 44px;
+  padding: 0;
+  color: var(--text-faint);
 }
-.brewin-fitness-addex {
+.brewin-fitness-ex-foot {
   display: flex;
   gap: 8px;
+  padding: 8px 12px 12px;
+}
+.brewin-fitness-ex-foot .brewin-fitness-ex-btn {
+  display: inline-flex;
   align-items: center;
-  margin: 10px 0;
+  gap: 4px;
+  min-height: 36px;
+  padding: 0 12px;
+  font-size: var(--font-ui-small);
+  background: transparent;
+  box-shadow: none;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 999px;
+  color: var(--text-muted);
+}
+.brewin-fitness-ex-foot .brewin-fitness-ex-btn.is-quiet {
+  border-color: transparent;
+}
+.brewin-fitness-session .brewin-fitness-add-exercise {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 48px;
+  margin: 6px 0 14px;
+  border: 1px dashed var(--background-modifier-border);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  border-radius: 12px;
+}
+.brewin-fitness-vitals-box {
+  margin: 4px 0 8px;
+  padding: 6px 2px;
+}
+.brewin-fitness-vitals-box summary {
+  cursor: pointer;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  padding: 6px 0;
 }
 .brewin-fitness-vitals {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
   gap: 8px;
+  margin-top: 6px;
 }
 .brewin-fitness-field {
   display: flex;
@@ -357,9 +659,87 @@ body.theme-dark .brewin-fitness-beat.beaten {
   color: var(--text-muted);
 }
 .brewin-fitness-field input {
+  width: 100%;
   padding: 4px 6px;
   border-radius: 6px;
-  width: 100%;
+}
+.brewin-fitness-session-foot {
+  text-align: center;
+  font-size: var(--font-ui-smaller);
+  padding: 6px 0 14px;
+}
+.brewin-fitness-session-foot a {
+  color: var(--text-faint);
+}
+
+/* The pinned bar: rest countdown while resting, Finish otherwise. */
+.brewin-fitness-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 -14px;
+  padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px));
+  background: var(--background-primary);
+  border-top: 1px solid var(--background-modifier-border);
+  overflow: hidden;
+}
+/* Rest progress as a solid line along the bar's top edge — a tinted wash was invisible on a dark theme. */
+.brewin-fitness-bar-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 3px;
+  background: var(--interactive-accent);
+  transition: width 0.25s linear;
+  pointer-events: none;
+}
+.brewin-fitness-bar-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  position: relative;
+}
+.brewin-fitness-bar-time {
+  font-size: 1.6em;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.brewin-fitness-bar-label {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.brewin-fitness-bar-btns {
+  display: flex;
+  gap: 6px;
+  position: relative;
+}
+.brewin-fitness-bar button {
+  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  touch-action: manipulation;
+}
+.brewin-fitness-bar.is-go {
+  background: rgba(70, 167, 88, 0.18);
+}
+.brewin-fitness-bar.is-go .brewin-fitness-bar-time {
+  color: #3f9e55;
+}
+body.theme-dark .brewin-fitness-bar.is-go .brewin-fitness-bar-time {
+  color: #5fc47a;
+}
+.brewin-fitness-suggest-meta {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
 }
 
 /* ── Modals ────────────────────────────────────────────────────────────────── */
@@ -425,22 +805,98 @@ body.theme-dark .brewin-fitness-beat.beaten {
   text-transform: uppercase;
 }
 .brewin-fitness-pick {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 10px;
   width: 100%;
+  min-height: 48px;
+  margin: 4px 0;
+  padding: 8px 12px;
   text-align: left;
-  margin: 6px 0;
-  padding: 10px 12px;
-  border-radius: 8px;
-  border: 1px solid var(--background-modifier-border);
-  background: var(--background-secondary);
-  cursor: pointer;
+  height: auto;
 }
-.brewin-fitness-pick:hover {
-  background: var(--background-modifier-hover);
-  border-color: var(--interactive-accent);
-}
-.brewin-fitness-pick-subtle {
+.brewin-fitness-pick-icon {
+  display: inline-flex;
   color: var(--text-muted);
+}
+.brewin-fitness-pick.is-scheduled:not(.is-logged) .brewin-fitness-pick-icon {
+  color: var(--interactive-accent);
+}
+.brewin-fitness-pick-name {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.brewin-fitness-pick-meta {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  white-space: nowrap;
+}
+.brewin-fitness-pick.brewin-fitness-pick-subtle {
+  justify-content: center;
+  background: transparent;
+  box-shadow: none;
+  border: 1px dashed var(--background-modifier-border);
+  color: var(--text-muted);
+}
+.brewin-fitness-pick-subtle .brewin-fitness-pick-name {
+  flex: 0 1 auto;
+}
+.brewin-fitness-pick-list {
+  max-height: 46vh;
+  overflow-y: auto;
+  margin: 4px 0 8px;
+}
+.brewin-fitness-start-when {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 0 0 6px;
+}
+.brewin-fitness-chip-btn {
+  border-radius: 999px;
+  min-height: 34px;
+  padding: 0 14px;
+}
+.brewin-fitness-chip-btn.is-active {
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+}
+.brewin-fitness-start-date {
+  min-height: 34px;
+  border-radius: 999px;
+  padding: 0 10px;
+}
+.brewin-fitness-search {
+  width: 100%;
+  min-height: 38px;
+  border-radius: 10px;
+  padding: 0 12px;
+}
+.brewin-fitness-toolbar .brewin-fitness-search {
+  flex: 1;
+  min-width: 140px;
+  width: auto;
+}
+.brewin-fitness-picker-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  overflow: hidden;
+}
+.brewin-fitness-picker-btn span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.brewin-fitness-lib-extra {
+  font-size: var(--font-ui-smaller);
+  min-height: 32px;
 }
 
 /* ── Progression + PR chips ────────────────────────────────────────────────── */
@@ -524,19 +980,21 @@ body.theme-dark .brewin-fitness-beat.beaten {
 .brewin-fitness-lib-row:hover {
   background: var(--background-modifier-hover);
 }
+/* The name wraps and the details sit on the line under it. On one line, a phone's width left the
+   name truncated to a single letter once the meta and the buttons had taken their share. */
 .brewin-fitness-lib-main {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: 8px;
+  gap: 2px 8px;
   flex: 1 1 auto;
   min-width: 0;
 }
 .brewin-fitness-lib-name {
   font-weight: 600;
   cursor: pointer;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  flex: 1 0 100%;
+  overflow-wrap: anywhere;
 }
 .brewin-fitness-lib-name:hover {
   color: var(--text-accent);
@@ -597,4 +1055,52 @@ body.theme-dark .brewin-fitness-beat.beaten {
   font-size: var(--font-ui-small);
   border: 1px dashed var(--background-modifier-border);
   border-radius: 8px;
+}
+
+/* ── Phones ─────────────────────────────────────────────────────────────────── */
+/* 16px inputs stop iOS zooming the whole view on focus; everything tappable gets at least 40px. */
+body.is-phone .brewin-fitness-box input,
+body.is-phone .brewin-fitness-field input,
+body.is-phone .brewin-fitness-search,
+body.is-phone .brewin-fitness-start-date {
+  font-size: 16px;
+}
+body.is-phone .brewin-fitness-dashboard,
+body.is-phone .brewin-fitness-library,
+body.is-phone .brewin-fitness-progression {
+  padding-left: 10px;
+  padding-right: 10px;
+}
+body.is-phone .brewin-fitness-session {
+  padding-left: 10px;
+  padding-right: 10px;
+}
+body.is-phone .brewin-fitness-bar {
+  margin: 0 -10px;
+  padding-left: 10px;
+  padding-right: 10px;
+}
+body.is-phone .brewin-fitness-toolbar button,
+body.is-phone .brewin-fitness-toolbar select,
+body.is-phone .brewin-fitness-tabs button {
+  min-height: 40px;
+}
+body.is-phone .brewin-fitness-lib-actions button {
+  min-width: 40px;
+  min-height: 40px;
+}
+body.is-phone .brewin-fitness-recent-row {
+  min-height: 44px;
+}
+/* On the narrowest phones the bar's three rest buttons and the countdown cannot share one line. */
+@media (max-width: 380px) {
+  .brewin-fitness-bar.is-resting {
+    flex-wrap: wrap;
+  }
+  .brewin-fitness-bar.is-resting .brewin-fitness-bar-btns {
+    width: 100%;
+  }
+  .brewin-fitness-bar.is-resting .brewin-fitness-bar-btns button {
+    flex: 1;
+  }
 }

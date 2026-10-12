@@ -29,6 +29,23 @@ export interface BrewinFitnessSettings {
   accountabilityFolder: string;
   /** Trailing days considered when counting missed sessions for the backlog signal. */
   backlogWindowDays: number;
+
+  // ── Logging on a phone ─────────────────────────────────────────────────────
+  /** Start a rest countdown when a set is ticked. */
+  restTimer: boolean;
+  /** Rest used when the routine gives no `target_rest` for the exercise. */
+  defaultRestSec: number;
+  restSound: boolean;
+  restVibrate: boolean;
+  /** Hold the screen on while a session is open and unfinished. */
+  keepScreenOn: boolean;
+  /** What one press of a weight stepper adds or removes. */
+  weightStep: number;
+  /**
+   * Desktop only: open the dashboard in the right sidebar instead of a tab. Phones always use the
+   * main area — the right sidebar is a drawer there, which is how the dashboard ended up hidden in it.
+   */
+  dashboardInSidebar: boolean;
 }
 
 export const DEFAULT_SETTINGS: BrewinFitnessSettings = {
@@ -64,6 +81,13 @@ export const DEFAULT_SETTINGS: BrewinFitnessSettings = {
   exerciseTypes: ["Strength", "Calisthenics", "Cardio", "Mobility", "Warmup"],
   accountabilityFolder: "00_Systems/Accountability",
   backlogWindowDays: 7,
+  restTimer: true,
+  defaultRestSec: 90,
+  restSound: true,
+  restVibrate: true,
+  keepScreenOn: true,
+  weightStep: 2.5,
+  dashboardInSidebar: false,
 };
 
 export class BrewinFitnessSettingTab extends PluginSettingTab {
@@ -165,6 +189,38 @@ export class BrewinFitnessSettingTab extends PluginSettingTab {
             await this.plugin.saveSettings();
           })
         );
+
+    containerEl.createEl("h3", { text: "Logging" });
+    const toggle = (name: string, desc: string, key: "restTimer" | "restSound" | "restVibrate" | "keepScreenOn" | "dashboardInSidebar") =>
+      new Setting(containerEl)
+        .setName(name)
+        .setDesc(desc)
+        .addToggle((t) =>
+          t.setValue(this.plugin.settings[key]).onChange(async (v) => {
+            this.plugin.settings[key] = v;
+            await this.plugin.saveSettings();
+          })
+        );
+    const number = (name: string, desc: string, key: "defaultRestSec" | "weightStep", min: number, max: number) =>
+      new Setting(containerEl)
+        .setName(name)
+        .setDesc(desc)
+        .addText((t) =>
+          t.setValue(String(this.plugin.settings[key])).onChange(async (v) => {
+            const n = Number(v);
+            if (Number.isFinite(n) && n >= min && n <= max) {
+              this.plugin.settings[key] = n;
+              await this.plugin.saveSettings();
+            }
+          })
+        );
+    toggle("Rest timer", "Start a countdown when you tick a set. Uses the routine's rest for that exercise.", "restTimer");
+    number("Default rest (seconds)", "Used when a routine does not say how long to rest.", "defaultRestSec", 10, 900);
+    toggle("Rest timer sound", "Three short beeps when the rest is over.", "restSound");
+    toggle("Rest timer vibration", "Vibrate when the rest is over, and a light tick when a set is logged. Android only — iOS does not allow it.", "restVibrate");
+    toggle("Keep screen on during a session", "Stops the phone locking between sets while an unfinished session is open.", "keepScreenOn");
+    number("Weight step", "How much one press of the weight stepper adds or removes.", "weightStep", 0.25, 25);
+    toggle("Dashboard in the right sidebar (desktop)", "Phones always open it in the main area.", "dashboardInSidebar");
 
     containerEl.createEl("h3", { text: "Catalog vocabularies" });
     list("Muscle groups", "Offered in the exercise editor.", "muscleGroups");

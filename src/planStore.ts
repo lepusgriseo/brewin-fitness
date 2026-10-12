@@ -1,6 +1,6 @@
 import { App, TFile } from "obsidian";
 import { BrewinFitnessSettings } from "./settings";
-import { applyPlanToFrontmatter, PLAN_TAG, planFromFrontmatter, scheduleToObject } from "./plan";
+import { applyPlanToFrontmatter, PLAN_TAG, planFromFrontmatter, scheduleYamlLines } from "./plan";
 import { isRestDay, routineForDate, slotsForDate } from "./schedule";
 import { todayISO } from "./dates";
 import { collectTags, ensureFolder, fileByPath, filesInFolder, renameNote, trashNote, uniquePath } from "./storeUtils";
@@ -55,9 +55,7 @@ export class PlanStore {
     await ensureFolder(this.app, this.settings.plansFolder);
     const path = uniquePath(this.app, this.settings.plansFolder, name, "Plan");
     const today = todayISO();
-    const sched = scheduleToObject(schedule);
-    const lines = ["---", `up: "[[${this.settings.hubNote}]]"`, "tags:", `  - ${PLAN_TAG}`, "schedule:"];
-    for (const day of Object.keys(sched)) lines.push(`  ${day}: ${sched[day] ? `"${sched[day]}"` : '""'}`);
+    const lines = ["---", `up: "[[${this.settings.hubNote}]]"`, "tags:", `  - ${PLAN_TAG}`, ...scheduleYamlLines(schedule)];
     lines.push(`created: ${today}`, `modified: ${today}`, "---", "", `# ${name}`, "");
     return this.app.vault.create(path, lines.join("\n"));
   }

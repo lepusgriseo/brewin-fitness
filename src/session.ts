@@ -5,7 +5,7 @@
 import { coerceISO } from "./dates";
 import { parseWikiLink, toWikiLink } from "./links";
 import { ensureTag } from "./exercise";
-import { LoggedSet, Session, SessionStatus, SessionVitals } from "./types";
+import { LoggedSet, Routine, Session, SessionStatus, SessionVitals } from "./types";
 
 export const SESSION_TAG = "brewin-session";
 
@@ -99,4 +99,41 @@ export function applySessionToFrontmatter(fm: Record<string, unknown>, session: 
   fm.status = session.status;
   fm.sets = session.sets.map(setToObject);
   fm.vitals = vitalsToObject(session.vitals);
+}
+
+export function blankSet(exercise: string, seed: Partial<LoggedSet> = {}): LoggedSet {
+  return {
+    exercise,
+    reps: null,
+    weight: null,
+    rpe: null,
+    duration: null,
+    distance: null,
+    time: null,
+    ascent: null,
+    hr: null,
+    done: false,
+    ...seed,
+  };
+}
+
+/**
+ * Expand a routine into one blank set per target set.
+ *
+ * Nothing is pre-filled except a fixed distance, which is a parameter of the session rather than a
+ * result of it. Seeding reps from the target text is what turned "max in 2 min" into a logged 2,
+ * and since sets are rarely ticked, a seeded value on a skipped exercise was indistinguishable from
+ * one that had been performed. Targets and last time's numbers appear as suggestions in each box.
+ */
+export function seedSets(routine: Routine, lastCourse: (exercise: string) => number | null = () => null): LoggedSet[] {
+  const out: LoggedSet[] = [];
+  for (const re of routine.exercises) {
+    const count = Math.max(1, re.targetSets ?? 1);
+    // The course you actually ran last time beats the one the routine prescribes: the plan says
+    // "pick one distance and keep it", and the distance picked in practice was 2.04 km, not 2.414.
+    const course = re.targetDistance != null ? lastCourse(re.exercise) ?? re.targetDistance : null;
+    const seed: Partial<LoggedSet> = course != null ? { distance: course } : {};
+    for (let i = 0; i < count; i++) out.push(blankSet(re.exercise, { ...seed }));
+  }
+  return out;
 }

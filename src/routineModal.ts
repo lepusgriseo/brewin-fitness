@@ -1,4 +1,5 @@
-import { App, Modal, Notice } from "obsidian";
+import { App, Modal, Notice, setIcon } from "obsidian";
+import { ExercisePicker } from "./exercisePicker";
 import type BrewinFitnessPlugin from "./main";
 import { ExerciseModal } from "./exerciseModal";
 import { MeasurementType, Routine, RoutineExercise } from "./types";
@@ -76,14 +77,17 @@ export class RoutineModal extends Modal {
   private renderRow(row: RoutineExercise, index: number, names: string[]): void {
     const el = this.rowsEl.createDiv({ cls: "brewin-fitness-row" });
 
-    const select = el.createEl("select", { cls: "brewin-fitness-row-ex" });
-    names.forEach((n) => select.createEl("option", { text: n, value: n }));
+    // A search, not a 130-entry dropdown — the dropdown meant scrolling a wheel on a phone.
     if (!names.includes(row.exercise)) row.exercise = names[0];
-    select.value = row.exercise;
-    select.addEventListener("change", () => {
-      row.exercise = select.value;
-      this.renderRows(); // measurement type may change which fields show
-    });
+    const pick = el.createEl("button", { cls: "brewin-fitness-row-ex brewin-fitness-picker-btn" });
+    pick.createSpan({ text: row.exercise });
+    setIcon(pick.createSpan(), "search");
+    pick.addEventListener("click", () =>
+      new ExercisePicker(this.app, this.plugin.exercisesByRecency(), (ex) => {
+        row.exercise = ex.name;
+        this.renderRows(); // measurement type may change which fields show
+      }).open()
+    );
 
     const type = this.measurementOf(row.exercise);
     const fields = el.createDiv({ cls: "brewin-fitness-row-fields" });
@@ -116,8 +120,11 @@ export class RoutineModal extends Modal {
     } else if (type === "timed-hold") {
       numField("Hold (s)", row.targetDuration, (n) => (row.targetDuration = n));
       numField("Added kg", row.targetWeight, (n) => (row.targetWeight = n), "0.5");
+      textField("Note", row.targetReps, (s) => (row.targetReps = s), "max hold");
     } else {
-      numField("Distance", row.targetDistance, (n) => (row.targetDistance = n), "0.1");
+      // A fixed distance makes the run's time the score; leave it empty for a ruck, where distance is.
+      numField("Fixed distance", row.targetDistance, (n) => (row.targetDistance = n), "0.1");
+      textField("Note", row.targetReps, (s) => (row.targetReps = s), "40–60 min brisk");
     }
     numField("Rest (s)", row.targetRest, (n) => (row.targetRest = n), "5");
 

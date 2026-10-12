@@ -4,6 +4,7 @@
 
 import { parseISO } from "./dates";
 import { sameLink } from "./links";
+import { hasResult } from "./logging";
 import { e1rmForSet, primaryMetric, setPace, setVolume } from "./setMetrics";
 import { ChartPoint, ExerciseMetric, LoggedSet, Session, SessionMetric } from "./types";
 
@@ -12,14 +13,10 @@ export function setsForExercise(session: Session, exerciseName: string): LoggedS
   return session.sets.filter((s) => sameLink(s.exercise, exerciseName) && hasData(s));
 }
 
+// Charts, PRs and "last time" all read history through this, so a session abandoned with only its
+// seeded course distance never draws a point.
 function hasData(s: LoggedSet): boolean {
-  return (
-    s.reps != null ||
-    s.weight != null ||
-    s.duration != null ||
-    s.distance != null ||
-    s.time != null
-  );
+  return hasResult(s);
 }
 
 /** Collapse a session's sets for one exercise into a single value for the metric. */

@@ -2,11 +2,12 @@
 // stored, so editing a session can never leave a stale record behind. No Obsidian imports.
 
 import { sameLink } from "./links";
+import { hasResult } from "./logging";
 import { e1rmForSet, inferMeasurement, setPace, setVolume } from "./setMetrics";
 import { round1 } from "./oneRepMax";
-import { LoggedSet, Plan, ScheduleValue, Session } from "./types";
-import { routineForDate, WEEKDAYS } from "./schedule";
-import { parseISO, formatISO, addDays } from "./dates";
+import { Plan, Session } from "./types";
+import { dayList, isRestDay, slotsForDate, WEEKDAYS } from "./schedule";
+import { parseISO, formatISO, addDays, dayOfWeek } from "./dates";
 import { sortByDate } from "./progression";
 
 export type PRKind = "weight" | "e1rm" | "reps" | "hold" | "distance" | "pace";
@@ -83,24 +84,38 @@ export interface Adherence {
 }
 
 /**
- * How many scheduled (non-rest) training days in [startISO, endISO] have a logged
- * session, versus how many were scheduled. Inclusive range.
+ * A session counts once it holds something — or was explicitly finished. A session opened and
+ * abandoned without a single value is not training.
+ */
+export function sessionCounts(s: Session): boolean {
+  return s.status === "complete" || s.sets.some(hasResult);
+}
+
+/**
+ * How many scheduled *sessions* in [startISO, endISO] were logged, versus how many were scheduled.
+ * Inclusive range.
+ *
+ * Counted per session rather than per day: a day with a morning PT session and an evening lift is
+ * two sessions, and logging only the morning one is half a day, not a whole one. Which routine was
+ * logged does not matter — swapping the strength evening for the bodyweight one still counts —
+ * so a day completes min(slots, sessions logged that day).
  */
 export function planAdherence(plan: Plan, sessions: Session[], startISO: string, endISO: string): Adherence {
   const start = parseISO(startISO);
   const end = parseISO(endISO);
   if (!start || !end || start > end) return { scheduled: 0, completed: 0, ratio: 0 };
 
-  const logged = new Set(sessions.map((s) => s.date));
+  const perDay = new Map<string, number>();
+  for (const s of sessions) if (sessionCounts(s)) perDay.set(s.date, (perDay.get(s.date) ?? 0) + 1);
   let scheduled = 0;
   let completed = 0;
 
   for (let d = start; d <= end; d = addDays(d, 1)) {
     const iso = formatISO(d);
-    const val: ScheduleValue = routineForDate(plan, iso);
-    if (!val || val === "rest") continue;
-    scheduled++;
-    if (logged.has(iso)) completed++;
+    const slots = slotsForDate(plan, iso).length;
+    if (!slots) continue;
+    scheduled += slots;
+    completed += Math.min(slots, perDay.get(iso) ?? 0);
   }
   return { scheduled, completed, ratio: scheduled ? completed / scheduled : 0 };
 }
@@ -121,12 +136,69 @@ export function missedSessionsInWindow(plan: Plan | null, sessions: Session[], t
   return a.scheduled - a.completed;
 }
 
-/** Count of distinct non-rest training days a plan schedules per week. */
+/** Count of distinct days a plan schedules any training on. */
 export function trainingDaysPerWeek(plan: Plan): number {
-  return WEEKDAYS.filter((d) => {
-    const v = plan.schedule[d];
-    return !!v && v !== "rest";
-  }).length;
+  return WEEKDAYS.filter((d) => routinesOn(plan, d).length > 0).length;
+}
+
+/** Count of sessions a plan schedules per week — two on a morning-and-evening day. */
+export function sessionsPerWeek(plan: Plan): number {
+  return WEEKDAYS.reduce((n, d) => n + routinesOn(plan, d).length, 0);
+}
+
+function routinesOn(plan: Plan, day: (typeof WEEKDAYS)[number]): string[] {
+  return dayList(plan.schedule[day] ?? null).filter((v): v is string => typeof v === "string" && v !== "rest");
+}
+
+// ── The week at a glance ─────────────────────────────────────────────────────
+
+export type SlotState = "done" | "missed" | "today" | "upcoming";
+
+export interface DaySlot {
+  routine: string;
+  state: SlotState;
+  /** The session that satisfied it, when there is one. */
+  sessionPath: string | null;
+}
+
+export interface WeekDay {
+  date: string;
+  isToday: boolean;
+  rest: boolean;
+  slots: DaySlot[];
+  /** Sessions that day which no slot asked for — an extra, or the only training on a rest day. */
+  extras: Session[];
+}
+
+/**
+ * The seven days of the current week, each with its scheduled sessions and their state.
+ *
+ * Matching is by routine first, then — so a swapped evening still counts — any leftover session
+ * that day fills any leftover slot in order. A session that fills no slot is reported as an extra.
+ */
+export function weekStatus(plan: Plan | null, sessions: Session[], todayISO: string, firstDayOfWeek: number): WeekDay[] {
+  const today = parseISO(todayISO);
+  if (!today) return [];
+  const back = (dayOfWeek(today) - firstDayOfWeek + 7) % 7;
+  const start = addDays(today, -back);
+  const out: WeekDay[] = [];
+  for (let i = 0; i < 7; i++) {
+    const iso = formatISO(addDays(start, i));
+    const logged = sessions.filter((s) => s.date === iso && sessionCounts(s));
+    const unused = [...logged];
+    const routines = plan ? slotsForDate(plan, iso) : [];
+    const slots: DaySlot[] = routines.map((routine) => {
+      const k = unused.findIndex((s) => sameLink(s.routine, routine));
+      const hit = k >= 0 ? unused.splice(k, 1)[0] : null;
+      return { routine, state: "missed" as SlotState, sessionPath: hit?.path ?? null };
+    });
+    for (const slot of slots) {
+      if (!slot.sessionPath && unused.length) slot.sessionPath = unused.shift()!.path;
+      slot.state = slot.sessionPath ? "done" : iso < todayISO ? "missed" : iso === todayISO ? "today" : "upcoming";
+    }
+    out.push({ date: iso, isToday: iso === todayISO, rest: !!plan && isRestDay(plan, iso), slots, extras: unused });
+  }
+  return out;
 }
 
 /** True when a specific set is the record-setting set for a kind (used for chart dots). */

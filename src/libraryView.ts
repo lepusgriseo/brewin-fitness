@@ -1,10 +1,10 @@
-import { ItemView, WorkspaceLeaf } from "obsidian";
+import { ItemView, setIcon, WorkspaceLeaf } from "obsidian";
 import type BrewinFitnessPlugin from "./main";
 import { ExerciseModal } from "./exerciseModal";
 import { RoutineModal } from "./routineModal";
 import { PlanModal } from "./planModal";
 import { ConfirmModal } from "./confirmModal";
-import { trainingDaysPerWeek } from "./stats";
+import { sessionsPerWeek, trainingDaysPerWeek } from "./stats";
 import { Exercise } from "./types";
 
 export const FITNESS_LIBRARY_VIEW_TYPE = "brewin-fitness-library";
@@ -14,6 +14,9 @@ type Tab = "exercises" | "routines" | "plans";
 /** Browse / edit / delete the exercise catalog, routines, and plans. */
 export class LibraryView extends ItemView {
   private tab: Tab = "exercises";
+  /** Kept across redraws so a refresh does not wipe what you were searching for. */
+  private query = "";
+  private listHost: HTMLElement | null = null;
 
   constructor(leaf: WorkspaceLeaf, private plugin: BrewinFitnessPlugin) {
     super(leaf);
@@ -35,6 +38,7 @@ export class LibraryView extends ItemView {
 
   render(): void {
     const root = this.contentEl;
+    const scroll = root.scrollTop;
     root.empty();
     root.addClass("brewin-fitness-library");
 
@@ -43,6 +47,7 @@ export class LibraryView extends ItemView {
       const b = tabs.createEl("button", { text: t[0].toUpperCase() + t.slice(1), cls: this.tab === t ? "active" : "" });
       b.addEventListener("click", () => {
         this.tab = t;
+        this.query = "";
         this.render();
       });
     });
@@ -50,11 +55,32 @@ export class LibraryView extends ItemView {
     const bar = root.createDiv({ cls: "brewin-fitness-toolbar" });
     const newLabel = this.tab === "exercises" ? "＋ New exercise" : this.tab === "routines" ? "＋ New routine" : "＋ New plan";
     bar.createEl("button", { text: newLabel, cls: "mod-cta" }).addEventListener("click", () => this.openNew());
-    bar.createEl("button", { text: "⟳" }).addEventListener("click", () => this.render());
+    // A search box rather than a refresh button: the list refreshes itself, but 130-odd exercises
+    // do not scroll themselves.
+    const search = bar.createEl("input", { type: "search", cls: "brewin-fitness-search", placeholder: `Search ${this.tab}…` });
+    search.value = this.query;
+    search.addEventListener("input", () => {
+      this.query = search.value;
+      this.renderList();
+    });
 
-    if (this.tab === "exercises") this.renderExercises(root);
-    else if (this.tab === "routines") this.renderRoutines(root);
-    else this.renderPlans(root);
+    this.listHost = root.createDiv();
+    this.renderList();
+    root.scrollTop = scroll;
+  }
+
+  private renderList(): void {
+    const host = this.listHost;
+    if (!host) return;
+    host.empty();
+    if (this.tab === "exercises") this.renderExercises(host);
+    else if (this.tab === "routines") this.renderRoutines(host);
+    else this.renderPlans(host);
+  }
+
+  private matches(...text: string[]): boolean {
+    const q = this.query.trim().toLowerCase();
+    return !q || text.some((x) => x.toLowerCase().includes(q));
   }
 
   private openNew(): void {
@@ -65,8 +91,10 @@ export class LibraryView extends ItemView {
   }
 
   private renderExercises(root: HTMLElement): void {
-    const items = this.plugin.exercises.getExercises();
-    if (!items.length) return void root.createDiv({ cls: "brewin-fitness-empty", text: "No exercises yet." });
+    const all = this.plugin.exercises.getExercises();
+    if (!all.length) return void root.createDiv({ cls: "brewin-fitness-empty", text: "No exercises yet." });
+    const items = all.filter((ex) => this.matches(ex.name, ex.muscleGroup, ex.equipment, ex.exerciseType));
+    if (!items.length) return void root.createDiv({ cls: "brewin-fitness-empty", text: "Nothing matches." });
     const list = root.createDiv({ cls: "brewin-fitness-list" });
     for (const ex of items) {
       const meta = [labelFor(ex), ex.muscleGroup, ex.equipment].filter(Boolean).join(" · ");
@@ -80,8 +108,10 @@ export class LibraryView extends ItemView {
   }
 
   private renderRoutines(root: HTMLElement): void {
-    const items = this.plugin.routines.getRoutines();
-    if (!items.length) return void root.createDiv({ cls: "brewin-fitness-empty", text: "No routines yet." });
+    const all = this.plugin.routines.getRoutines();
+    if (!all.length) return void root.createDiv({ cls: "brewin-fitness-empty", text: "No routines yet." });
+    const items = all.filter((r) => this.matches(r.name, ...r.exercises.map((e) => e.exercise)));
+    if (!items.length) return void root.createDiv({ cls: "brewin-fitness-empty", text: "Nothing matches." });
     const list = root.createDiv({ cls: "brewin-fitness-list" });
     for (const r of items) {
       const meta = `${r.exercises.length} exercise${r.exercises.length === 1 ? "" : "s"}`;
@@ -95,13 +125,17 @@ export class LibraryView extends ItemView {
   }
 
   private renderPlans(root: HTMLElement): void {
-    const items = this.plugin.plans.getPlans();
-    if (!items.length) return void root.createDiv({ cls: "brewin-fitness-empty", text: "No plans yet." });
+    const all = this.plugin.plans.getPlans();
+    if (!all.length) return void root.createDiv({ cls: "brewin-fitness-empty", text: "No plans yet." });
+    const items = all.filter((p) => this.matches(p.name));
+    if (!items.length) return void root.createDiv({ cls: "brewin-fitness-empty", text: "Nothing matches." });
     const list = root.createDiv({ cls: "brewin-fitness-list" });
     for (const p of items) {
       const active = this.plugin.settings.activePlanPath === p.path;
       const days = trainingDaysPerWeek(p);
-      const meta = `${days} day${days === 1 ? "" : "s"}/week`;
+      const sessions = sessionsPerWeek(p);
+      // A two-a-day plan reads as "6 days · 10 sessions", which is the honest size of it.
+      const meta = sessions > days ? `${days} days · ${sessions} sessions/week` : `${days} day${days === 1 ? "" : "s"}/week`;
       this.row(list, p.name, meta, p.path, {
         badge: active ? "active" : undefined,
         extra: active
@@ -143,9 +177,15 @@ export class LibraryView extends ItemView {
     main.createSpan({ cls: "brewin-fitness-lib-meta", text: meta });
 
     const actions = row.createDiv({ cls: "brewin-fitness-lib-actions" });
-    if (opts.extra) actions.createEl("button", { cls: "brewin-fitness-icon", text: opts.extra.label }).addEventListener("click", opts.extra.onClick);
-    actions.createEl("button", { cls: "brewin-fitness-icon", text: "✎" }).addEventListener("click", opts.onEdit);
-    actions.createEl("button", { cls: "brewin-fitness-icon", text: "🗑" }).addEventListener("click", opts.onDelete);
+    if (opts.extra) actions.createEl("button", { cls: "brewin-fitness-lib-extra", text: opts.extra.label }).addEventListener("click", opts.extra.onClick);
+    const edit = actions.createEl("button", { cls: "clickable-icon" });
+    setIcon(edit, "pencil");
+    edit.setAttr("aria-label", `Edit ${name}`);
+    edit.addEventListener("click", opts.onEdit);
+    const del = actions.createEl("button", { cls: "clickable-icon" });
+    setIcon(del, "trash-2");
+    del.setAttr("aria-label", `Delete ${name}`);
+    del.addEventListener("click", opts.onDelete);
   }
 
   private confirmDelete(what: string, run: () => Promise<void>): void {

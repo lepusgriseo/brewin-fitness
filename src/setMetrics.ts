@@ -25,7 +25,8 @@ export function setVolume(set: LoggedSet, type?: MeasurementType): number {
     case "weighted-reps":
       return n(set.reps) * n(set.weight);
     case "bodyweight-reps":
-      return n(set.reps) * (set.weight != null ? n(set.weight) : 1);
+      // "0 kg" means no added load, not a zero multiplier — it was zeroing whole sessions.
+      return n(set.reps) * (n(set.weight) > 0 ? n(set.weight) : 1);
     case "timed-hold":
       return n(set.duration);
     case "cardio-distance":
@@ -82,13 +83,13 @@ export function formatSet(set: LoggedSet, type?: MeasurementType): string {
     case "weighted-reps":
       return `${n(set.reps)} × ${round1(n(set.weight))}`;
     case "bodyweight-reps":
-      return set.weight != null ? `${n(set.reps)} reps +${round1(n(set.weight))}` : `${n(set.reps)} reps`;
+      return n(set.weight) > 0 ? `${n(set.reps)} reps +${round1(n(set.weight))}` : `${n(set.reps)} reps`;
     case "timed-hold":
-      return set.weight != null ? `${fmtDuration(n(set.duration))} +${round1(n(set.weight))}` : fmtDuration(n(set.duration));
+      return n(set.weight) > 0 ? `${fmtDuration(n(set.duration))} +${round1(n(set.weight))}` : fmtDuration(n(set.duration));
     case "cardio-distance": {
       const pace = setPace(set);
-      const dist = `${round1(n(set.distance))} km`;
-      const vest = set.weight != null ? ` +${round1(n(set.weight))}` : "";
+      const dist = `${Math.round(n(set.distance) * 100) / 100} km`;
+      const vest = n(set.weight) > 0 ? ` +${round1(n(set.weight))}` : "";
       return (pace != null ? `${dist} @ ${formatPace(pace)}/km` : dist) + vest;
     }
   }

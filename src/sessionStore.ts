@@ -1,28 +1,13 @@
 import { App, TFile } from "obsidian";
 import { BrewinFitnessSettings } from "./settings";
-import { applySessionToFrontmatter, SESSION_TAG, sessionFromFrontmatter, setToObject, vitalsToObject } from "./session";
+import { applySessionToFrontmatter, blankSet, seedSets, SESSION_TAG, sessionFromFrontmatter, setToObject, vitalsToObject } from "./session";
+export { blankSet, seedSets } from "./session";
 import { lastPerformance as lastPerf } from "./progression";
 import { todayISO } from "./dates";
 import { collectTags, ensureFolder, fileByPath, filesInFolder, uniquePath } from "./storeUtils";
 import { LoggedSet, Routine, Session, SessionStatus, SessionVitals } from "./types";
 
 const emptyVitals = (): SessionVitals => ({ avgHr: null, maxHr: null, calories: null, trainingEffect: null, totalTime: null });
-
-export function blankSet(exercise: string, seed: Partial<LoggedSet> = {}): LoggedSet {
-  return {
-    exercise,
-    reps: null,
-    weight: null,
-    rpe: null,
-    duration: null,
-    distance: null,
-    time: null,
-    ascent: null,
-    hr: null,
-    done: false,
-    ...seed,
-  };
-}
 
 /** Reads and mutates session notes. All file I/O lives here. */
 export class SessionStore {
@@ -73,7 +58,10 @@ export class SessionStore {
     const label = routine ? routine.name : "Session";
     const path = uniquePath(this.app, this.settings.sessionsFolder, `${dateISO} ${label}`, `${dateISO} Session`);
 
-    const sets = routine ? seedSets(routine) : [];
+    const history = this.getSessions();
+    const lastCourse = (exercise: string) =>
+      lastPerf(history, exercise, dateISO).find((s) => (s.distance ?? 0) > 0 && s.time != null)?.distance ?? null;
+    const sets = routine ? seedSets(routine, lastCourse) : [];
     const session: Session = {
       path,
       date: dateISO,
@@ -143,6 +131,12 @@ export class SessionStore {
     await this.persist({ ...session, sets: [...session.sets, blankSet(exerciseName, seed)] });
   }
 
+  async insertSet(session: Session, index: number, set: LoggedSet): Promise<void> {
+    const sets = [...session.sets];
+    sets.splice(Math.max(0, Math.min(index, sets.length)), 0, set);
+    await this.persist({ ...session, sets });
+  }
+
   async removeSet(session: Session, index: number): Promise<void> {
     await this.persist({ ...session, sets: session.sets.filter((_, i) => i !== index) });
   }
@@ -175,28 +169,4 @@ export class SessionStore {
     }
     return moved;
   }
-}
-
-/** Expand a routine into pre-seeded blank sets (one per target set), seeding targets. */
-function seedSets(routine: Routine): LoggedSet[] {
-  const out: LoggedSet[] = [];
-  for (const re of routine.exercises) {
-    const count = Math.max(1, re.targetSets ?? 1);
-    const seed: Partial<LoggedSet> = {};
-    if (re.targetDistance != null) seed.distance = re.targetDistance;
-    else if (re.targetDuration != null) seed.duration = re.targetDuration;
-    else {
-      const reps = firstInt(re.targetReps);
-      if (reps != null) seed.reps = reps;
-      if (re.targetWeight != null) seed.weight = re.targetWeight;
-    }
-    for (let i = 0; i < count; i++) out.push(blankSet(re.exercise, { ...seed }));
-  }
-  return out;
-}
-
-function firstInt(v: string | null): number | null {
-  if (!v) return null;
-  const m = /\d+/.exec(v);
-  return m ? Number(m[0]) : null;
 }

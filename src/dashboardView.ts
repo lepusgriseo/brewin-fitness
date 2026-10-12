@@ -1,17 +1,22 @@
-import { ItemView, WorkspaceLeaf } from "obsidian";
+import { ItemView, Menu, setIcon, WorkspaceLeaf } from "obsidian";
 import type BrewinFitnessPlugin from "./main";
-import { todayISO } from "./dates";
-import { WEEKDAY_LABELS, weekdayKey } from "./schedule";
-import { sessionVolume } from "./stats";
+import { parseISO, shiftISO, todayISO } from "./dates";
+import { sessionCounts, WeekDay, weekStatus } from "./stats";
+import { formatBeat, testTrend } from "./comparison";
+import { exerciseProgress } from "./logging";
+import { inferMeasurement } from "./setMetrics";
+import { sameLink } from "./links";
+import { SessionModal } from "./sessionModal";
+import { Session } from "./types";
 import { weeklyActivitySummary, weekDailyPoints, WeekSummary } from "./activityStats";
 import { Activity } from "./activity";
 import { renderBarChart } from "./charts";
 import { ActivityModal } from "./activityModal";
-import { PlanModal } from "./planModal";
 
 export const FITNESS_DASHBOARD_VIEW_TYPE = "brewin-fitness-dashboard";
 
 export class DashboardView extends ItemView {
+  private sessions: Session[] = [];
   constructor(leaf: WorkspaceLeaf, private plugin: BrewinFitnessPlugin) {
     super(leaf);
   }
@@ -32,86 +37,209 @@ export class DashboardView extends ItemView {
 
   render(): void {
     const root = this.contentEl;
+    // Keep your place: this re-renders whenever a session or plan changes, and used to jump to the top.
+    const scroll = root.scrollTop;
     root.empty();
     root.addClass("brewin-fitness-dashboard");
     const today = todayISO();
 
-    // Toolbar
-    const bar = root.createDiv({ cls: "brewin-fitness-toolbar" });
-    bar.createEl("button", { text: "＋ Session", cls: "mod-cta" }).addEventListener("click", () => this.plugin.startSessionFlow());
-    bar.createEl("button", { text: "Library" }).addEventListener("click", () => this.plugin.activateLibrary());
-    bar.createEl("button", { text: "📈" }).addEventListener("click", () => this.plugin.activateProgression());
-    bar.createEl("button", { text: "⟳" }).addEventListener("click", () => this.render());
+    // One scan of the sessions per render; every section below reads from it.
+    this.sessions = this.plugin.sessions.getSessions();
+    this.renderToolbar(root);
+    this.renderToday(root, today);
+    this.renderWeek(root, today);
+    this.renderBenchmarks(root, today);
+    this.renderRecent(root);
+    this.renderActivities(root, today);
+    root.scrollTop = scroll;
+  }
 
-    // Today card
+  private renderToolbar(root: HTMLElement): void {
+    const bar = root.createDiv({ cls: "brewin-fitness-toolbar" });
+    const start = bar.createEl("button", { cls: "mod-cta brewin-fitness-start-btn" });
+    setIcon(start.createSpan(), "play");
+    start.createSpan({ text: "Start" });
+    start.addEventListener("click", () => this.plugin.startSessionFlow());
+    const icon = (name: string, label: string, run: () => void) => {
+      const b = bar.createEl("button", { cls: "clickable-icon brewin-fitness-tool" });
+      setIcon(b, name);
+      b.setAttr("aria-label", label);
+      b.addEventListener("click", run);
+    };
+    icon("line-chart", "Progression", () => void this.plugin.activateProgression());
+    icon("library", "Library: exercises, routines, plans", () => void this.plugin.activateLibrary());
+  }
+
+  /**
+   * Today: every scheduled session with one big button each — start it, continue it, or open it once
+   * it is done. The plan name is the switcher, since changing plan used to take three screens.
+   */
+  private renderToday(root: HTMLElement, today: string): void {
     const plan = this.plugin.plans.getActivePlan();
-    const wk = weekdayKey(today);
     const card = root.createDiv({ cls: "brewin-fitness-today" });
-    card.createDiv({ cls: "brewin-fitness-today-date", text: `${wk ? WEEKDAY_LABELS[wk] : ""} · ${today}` });
+    const head = card.createDiv({ cls: "brewin-fitness-today-head" });
+    head.createDiv({ cls: "brewin-fitness-today-date", text: longDate(today) });
+    const planBtn = head.createEl("button", { cls: "brewin-fitness-plan-btn" });
+    planBtn.createSpan({ text: plan ? plan.name : "Choose a plan" });
+    setIcon(planBtn.createSpan(), "chevrons-up-down");
+    planBtn.setAttr("aria-label", "Change the active plan");
+    planBtn.addEventListener("click", (e) => this.plugin.choosePlan(e));
 
     if (!plan) {
-      card.createDiv({ cls: "brewin-fitness-hint", text: "No active plan. Create a plan to schedule your week." });
-      card.createEl("button", { text: "＋ New plan", cls: "mod-cta" }).addEventListener("click", () =>
-        new PlanModal(this.app, this.plugin, () => this.plugin.refreshViews()).open()
-      );
-    } else {
-      card.createDiv({ cls: "brewin-fitness-today-plan", text: `Plan: ${plan.name}` });
-      const slots = this.plugin.plans.slotsFor(today);
+      card.createDiv({ cls: "brewin-fitness-hint", text: "No active plan — pick one above, or just start a session." });
+      return;
+    }
+    const slots = this.plugin.plans.slotsFor(today);
+    if (!slots.length) {
+      card.createDiv({ cls: "brewin-fitness-today-rest", text: this.plugin.plans.isRestDay(today) ? "🛌 Rest day" : "Nothing scheduled today" });
+    }
+    for (const routine of slots) {
+      const logged = this.sessions.find((s) => s.date === today && sameLink(s.routine, routine)) ?? null;
+      const row = card.createDiv({ cls: "brewin-fitness-today-slot" + (logged?.status === "complete" ? " is-done" : "") });
+      const info = row.createDiv({ cls: "brewin-fitness-today-info" });
+      info.createDiv({ cls: "brewin-fitness-today-routine", text: routine });
+      if (logged) info.createDiv({ cls: "brewin-fitness-today-flag", text: logged.status === "complete" ? "✓ Done" : this.progressText(logged) });
+      const b = row.createEl("button", { cls: logged?.status === "complete" ? "" : "mod-cta", text: logged ? (logged.status === "complete" ? "Open" : "Continue") : "Start" });
+      b.addEventListener("click", () => (logged ? this.plugin.openSession(logged.path) : this.plugin.startScheduledRoutine(routine, today)));
+    }
+    for (const s of this.sessions.filter((x) => x.date === today)) {
+      if (s.routine && slots.some((r) => sameLink(r, s.routine))) continue;
+      const row = card.createDiv({ cls: "brewin-fitness-today-slot is-extra" });
+      const info = row.createDiv({ cls: "brewin-fitness-today-info" });
+      info.createDiv({ cls: "brewin-fitness-today-routine", text: s.routine ?? "Ad-hoc" });
+      info.createDiv({ cls: "brewin-fitness-today-flag", text: s.status === "complete" ? "extra · done" : "extra · " + this.progressText(s) });
+      row.createEl("button", { text: "Open" }).addEventListener("click", () => this.plugin.openSession(s.path));
+    }
+  }
 
-      if (slots.length === 0) {
-        const rest = this.plugin.plans.isRestDay(today);
-        card.createDiv({ cls: "brewin-fitness-today-rest", text: rest ? "🛌 Rest day" : "Nothing scheduled today" });
-        card.createEl("button", { text: "Start a session anyway" }).addEventListener("click", () => this.plugin.startSessionFlow());
+  private progressText(s: Session): string {
+    const groups = new Map<string, Session["sets"]>();
+    for (const set of s.sets) {
+      const key = [...groups.keys()].find((k) => sameLink(k, set.exercise)) ?? set.exercise;
+      groups.set(key, [...(groups.get(key) ?? []), set]);
+    }
+    let done = 0;
+    for (const [name, sets] of groups) {
+      const type = this.plugin.exercises.getByName(name)?.measurementType ?? inferMeasurement(sets[0]);
+      const p = exerciseProgress(sets, type);
+      if (p.total && p.done === p.total) done++;
+    }
+    return `${done}/${groups.size} exercises`;
+  }
+
+  /**
+   * The week at a glance: a dot per scheduled session, filled when done, crossed when missed. Tap a
+   * day to open what was logged — or to log a session you forgot, on the day it actually happened.
+   */
+  private renderWeek(root: HTMLElement, today: string): void {
+    const plan = this.plugin.plans.getActivePlan();
+    if (!plan) return;
+    const week = weekStatus(plan, this.sessions, today, this.plugin.settings.firstDayOfWeek);
+    const done = week.reduce((n, d) => n + d.slots.filter((s) => s.state === "done").length, 0);
+    const total = week.reduce((n, d) => n + d.slots.length, 0);
+    const header = root.createDiv({ cls: "brewin-fitness-section-header" });
+    header.setText(`This week · ${done}/${total} sessions`);
+    const strip = root.createDiv({ cls: "brewin-fitness-week" });
+    for (const day of week) {
+      const cell = strip.createEl("button", { cls: "brewin-fitness-week-day" + (day.isToday ? " is-today" : "") });
+      const d = parseISO(day.date)!;
+      cell.createDiv({ cls: "brewin-fitness-week-name", text: DAY_LETTERS[d.getUTCDay()] });
+      cell.createDiv({ cls: "brewin-fitness-week-num", text: String(d.getUTCDate()) });
+      const dots = cell.createDiv({ cls: "brewin-fitness-week-dots" });
+      if (day.rest && !day.slots.length && !day.extras.length) dots.createSpan({ cls: "brewin-fitness-dot is-rest" });
+      for (const s of day.slots) dots.createSpan({ cls: `brewin-fitness-dot is-${s.state}` });
+      for (let i = 0; i < day.extras.length; i++) dots.createSpan({ cls: "brewin-fitness-dot is-extra" });
+      cell.setAttr("aria-label", this.dayLabel(day));
+      cell.addEventListener("click", (e) => this.dayMenu(e, day));
+    }
+  }
+
+  private dayLabel(day: WeekDay): string {
+    if (!day.slots.length) return `${day.date}: ${day.rest ? "rest" : "nothing scheduled"}`;
+    return `${day.date}: ` + day.slots.map((s) => `${s.routine} ${s.state}`).join(", ");
+  }
+
+  private dayMenu(evt: MouseEvent, day: WeekDay): void {
+    const menu = new Menu();
+    const future = day.date > todayISO();
+    for (const s of day.slots) {
+      if (s.sessionPath) {
+        menu.addItem((i) => i.setTitle(`Open ${s.routine}`).setIcon("check-circle-2").onClick(() => this.plugin.openSession(s.sessionPath!)));
+      } else if (!future) {
+        menu.addItem((i) =>
+          i
+            .setTitle(`${s.state === "missed" ? "Log missed" : "Start"} ${s.routine}`)
+            .setIcon(s.state === "missed" ? "history" : "play")
+            .onClick(() => this.plugin.startScheduledRoutine(s.routine, day.date))
+        );
       } else {
-        // A day can hold a morning and an evening session, so each scheduled routine gets its own
-        // row: open it if it is already going, start it if it is not.
-        for (const routine of slots) {
-          const row = card.createDiv({ cls: "brewin-fitness-today-slot" });
-          const logged = this.plugin.sessions.getForRoutineOnDate(routine, today);
-          row.createSpan({ cls: "brewin-fitness-today-routine", text: routine });
-          if (logged) {
-            row.createSpan({ cls: "brewin-fitness-today-flag", text: logged.status === "complete" ? "✓ done" : "in progress" });
-            row.createEl("button", { text: "Open" }).addEventListener("click", () => this.plugin.openSession(logged.path));
-          } else {
-            row.createEl("button", { text: "Start", cls: "mod-cta" }).addEventListener("click", () => this.plugin.startScheduledRoutine(routine, today));
-          }
-        }
-        // Anything logged today that the plan did not ask for — an extra or a swapped session.
-        for (const s of this.plugin.sessions.getAllForDate(today)) {
-          if (s.routine && slots.some((r) => r.toLowerCase() === s.routine!.toLowerCase())) continue;
-          const row = card.createDiv({ cls: "brewin-fitness-today-slot" });
-          row.createSpan({ cls: "brewin-fitness-today-routine", text: s.routine ?? "Ad-hoc" });
-          row.createSpan({ cls: "brewin-fitness-today-flag", text: "unplanned" });
-          row.createEl("button", { text: "Open" }).addEventListener("click", () => this.plugin.openSession(s.path));
-        }
+        menu.addItem((i) => i.setTitle(`${s.routine} — upcoming`).setIcon("calendar").setDisabled(true));
       }
     }
+    for (const x of day.extras) {
+      menu.addItem((i) => i.setTitle(`Open ${x.routine ?? "ad-hoc session"}`).setIcon("plus-circle").onClick(() => this.plugin.openSession(x.path)));
+    }
+    if (!future) {
+      if (day.slots.length || day.extras.length) menu.addSeparator();
+      menu.addItem((i) =>
+        i.setTitle("Log another session…").setIcon("plus").onClick(() =>
+          new SessionModal(this.app, this.plugin, (path) => this.plugin.openSession(path), day.date).open()
+        )
+      );
+    }
+    menu.showAtMouseEvent(evt);
+  }
 
-    // Recent sessions
+  /**
+   * The test results — every exercise typed "Test" in the catalog — with the latest number against
+   * the one before. This is the "watch them move" line the weekly plan asks for.
+   */
+  private renderBenchmarks(root: HTMLElement, today: string): void {
+    const tomorrow = shiftISO(today, 1) ?? today;
+    const sessions = this.sessions;
+    const rows = this.plugin.exercises
+      .getExercises()
+      .filter((e) => e.exerciseType.toLowerCase() === "test")
+      .map((e) => ({ e, trend: testTrend(sessions, e.name, e.measurementType, tomorrow) }))
+      .filter((r) => r.trend != null);
+    if (!rows.length) return;
+    root.createDiv({ cls: "brewin-fitness-section-header", text: "Benchmarks" });
+    const card = root.createDiv({ cls: "brewin-fitness-bench" });
+    for (const { e, trend } of rows) {
+      const t = trend!;
+      const row = card.createDiv({ cls: "brewin-fitness-bench-row" });
+      row.createSpan({ cls: "brewin-fitness-bench-name", text: e.name.replace(/\s*\(test\)\s*$/i, "").replace(/\s+test$/i, "") });
+      row.createSpan({ cls: "brewin-fitness-bench-val", text: formatBeat(t.latest, t.field) });
+      const d = row.createSpan({ cls: "brewin-fitness-delta" + (t.verdict ? ` ${t.verdict}` : "") });
+      if (t.verdict && t.previous != null) {
+        d.setText(t.verdict === "same" ? "=" : `${t.verdict === "better" ? "▲" : "▼"} ${formatBeat(Math.abs(t.latest - t.previous), t.field)}`);
+        d.setAttr("aria-label", `Previous ${formatBeat(t.previous, t.field)} on ${t.previousDate}`);
+      } else {
+        d.setText("first");
+      }
+      row.createSpan({ cls: "brewin-fitness-bench-date", text: shortDate(t.latestDate) });
+    }
+  }
+
+  private renderRecent(root: HTMLElement): void {
     root.createDiv({ cls: "brewin-fitness-section-header", text: "Recent sessions" });
-    const recent = this.plugin.sessions
-      .getSessions()
+    const recent = [...this.sessions]
+      .filter(sessionCounts)
       .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0))
       .slice(0, 8);
-
     if (!recent.length) {
       root.createDiv({ cls: "brewin-fitness-empty", text: "No sessions logged yet." });
-    } else {
-      for (const s of recent) {
-        const row = root.createDiv({ cls: "brewin-fitness-recent-row" });
-        row.addEventListener("click", () => this.plugin.openSession(s.path));
-        row.createSpan({ cls: "brewin-fitness-recent-date", text: s.date });
-        row.createSpan({ cls: "brewin-fitness-recent-name", text: s.routine ?? "Ad-hoc" });
-        const done = s.sets.filter((x) => x.done).length;
-        row.createSpan({
-          cls: "brewin-fitness-recent-meta",
-          text: `${done}/${s.sets.length} sets · vol ${Math.round(sessionVolume(s))}`,
-        });
-        if (s.status !== "complete") row.createSpan({ cls: "brewin-fitness-badge", text: "active" });
-      }
+      return;
     }
-
-    this.renderActivities(root, today);
+    for (const s of recent) {
+      const row = root.createDiv({ cls: "brewin-fitness-recent-row" });
+      row.addEventListener("click", () => this.plugin.openSession(s.path));
+      row.createSpan({ cls: "brewin-fitness-recent-date", text: shortDate(s.date) });
+      row.createSpan({ cls: "brewin-fitness-recent-name", text: s.routine ?? "Ad-hoc" });
+      const exercises = new Set(s.sets.map((x) => x.exercise.toLowerCase())).size;
+      row.createSpan({ cls: "brewin-fitness-recent-meta", text: `${exercises} ex · ${s.sets.length} sets` });
+      if (s.status !== "complete") row.createSpan({ cls: "brewin-fitness-badge", text: "open" });
+    }
   }
 
   private renderActivities(root: HTMLElement, today: string): void {
@@ -138,7 +266,11 @@ export class DashboardView extends ItemView {
 
     // "Recent" is the rolling all-time list, older items only — this week's are above.
     const seen = new Set(wk.activities);
-    const older = activities.filter((a) => !seen.has(a)).slice(0, 8);
+    // Newest first — this listed 2023 and 2024 entries as "Recent" because it kept file order.
+    const older = activities
+      .filter((a) => !seen.has(a))
+      .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0))
+      .slice(0, 8);
     if (older.length) {
       root.createDiv({ cls: "brewin-fitness-section-header brewin-fitness-subheader", text: "Recent" });
       for (const a of older) this.renderActivityRow(root, a);
@@ -160,7 +292,7 @@ export class DashboardView extends ItemView {
 
     const stats: string[] = [];
     if (wk.distanceKm) stats.push(`${wk.distanceKm} km`);
-    if (wk.durationMin) stats.push(`${Math.floor(wk.durationMin / 60)}h ${wk.durationMin % 60}m`);
+    if (wk.durationMin) stats.push(wk.durationMin < 60 ? `${wk.durationMin} min` : `${Math.floor(wk.durationMin / 60)}h ${wk.durationMin % 60}m`);
     if (wk.calories) stats.push(`${wk.calories} kcal`);
     if (wk.avgHr) stats.push(`${wk.avgHr} bpm avg`);
     if (wk.trainingLoad) stats.push(`load ${wk.trainingLoad}`);
@@ -196,7 +328,7 @@ export class DashboardView extends ItemView {
   private renderActivityRow(parent: HTMLElement, a: Activity): void {
     const row = parent.createDiv({ cls: "brewin-fitness-recent-row" });
     row.addEventListener("click", () => this.plugin.openFile(a.path));
-    row.createSpan({ cls: "brewin-fitness-recent-date", text: a.date });
+    row.createSpan({ cls: "brewin-fitness-recent-date", text: shortDate(a.date) });
     row.createSpan({ cls: "brewin-fitness-recent-name", text: a.label });
     const meta: string[] = [];
     if (a.distanceKm) meta.push(`${a.distanceKm} km`);
@@ -205,4 +337,18 @@ export class DashboardView extends ItemView {
     row.createSpan({ cls: "brewin-fitness-recent-meta", text: meta.join(" · ") || a.title });
     if (a.source === "manual") row.createSpan({ cls: "brewin-fitness-badge", text: "manual" });
   }
+}
+
+const DAY_LETTERS = ["S", "M", "T", "W", "T", "F", "S"];
+const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+function longDate(iso: string): string {
+  const d = parseISO(iso);
+  return d ? `${DAY_NAMES[d.getUTCDay()]} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}` : iso;
+}
+
+function shortDate(iso: string): string {
+  const d = parseISO(iso);
+  return d ? `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}` : iso;
 }
