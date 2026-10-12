@@ -143,6 +143,23 @@
   font-weight: 600;
   margin: 6px 0 10px;
 }
+/* One row per scheduled session, so an AM and a PM session each get their own button. */
+.brewin-fitness-today-slot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0;
+}
+.brewin-fitness-today-slot .brewin-fitness-today-routine {
+  margin: 0;
+  flex: 1;
+  min-width: 0;
+}
+.brewin-fitness-today-flag {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
 .brewin-fitness-today-rest {
   font-size: 1.05em;
   color: var(--text-muted);
@@ -215,6 +232,54 @@
   font-size: var(--font-ui-smaller);
   color: var(--text-muted);
   margin: 2px 0 8px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.brewin-fitness-last-date {
+  font-variant-numeric: tabular-nums;
+}
+/* The number to beat. Loud on purpose: it is the reason the line exists. */
+.brewin-fitness-beat {
+  font-weight: 600;
+  padding: 1px 7px;
+  border-radius: 10px;
+  background: var(--background-modifier-border);
+  color: var(--text-normal);
+  font-variant-numeric: tabular-nums;
+}
+.brewin-fitness-beat.beaten {
+  background: rgba(70, 167, 88, 0.22);
+  color: var(--text-normal);
+}
+.brewin-fitness-pb {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-faint);
+  font-variant-numeric: tabular-nums;
+}
+/* Per-set verdict against the same set last time. Arrow plus sign, so the meaning does not rest
+   on colour alone — these are read at a glance, often by someone out of breath. */
+.brewin-fitness-delta {
+  font-size: var(--font-ui-smaller);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.brewin-fitness-delta.better {
+  color: #3f9e55;
+}
+.brewin-fitness-delta.worse {
+  color: var(--text-error);
+}
+.brewin-fitness-delta.same {
+  color: var(--text-faint);
+}
+body.theme-dark .brewin-fitness-delta.better {
+  color: #5fc47a;
+}
+body.theme-dark .brewin-fitness-beat.beaten {
+  background: rgba(95, 196, 122, 0.24);
 }
 .brewin-fitness-sets {
   display: flex;

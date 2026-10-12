@@ -1,7 +1,7 @@
 import { App, TFile } from "obsidian";
 import { BrewinFitnessSettings } from "./settings";
 import { applyPlanToFrontmatter, PLAN_TAG, planFromFrontmatter, scheduleToObject } from "./plan";
-import { routineForDate } from "./schedule";
+import { isRestDay, routineForDate, slotsForDate } from "./schedule";
 import { todayISO } from "./dates";
 import { collectTags, ensureFolder, fileByPath, filesInFolder, renameNote, trashNote, uniquePath } from "./storeUtils";
 import { Plan, PlanSchedule, ScheduleValue } from "./types";
@@ -40,6 +40,15 @@ export class PlanStore {
   /** The scheduled value (routine basename, "rest", or null) for a date under the active plan. */
   scheduledFor(dateISO: string): ScheduleValue {
     return routineForDate(this.getActivePlan(), dateISO);
+  }
+
+  /** Every routine scheduled on a date, in training order. */
+  slotsFor(dateISO: string): string[] {
+    return slotsForDate(this.getActivePlan(), dateISO);
+  }
+
+  isRestDay(dateISO: string): boolean {
+    return isRestDay(this.getActivePlan(), dateISO);
   }
 
   async createPlan(name: string, schedule: PlanSchedule): Promise<TFile> {

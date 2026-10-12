@@ -2,7 +2,7 @@
 // No Obsidian imports.
 
 import { dayOfWeek, parseISO } from "./dates";
-import { Plan, ScheduleValue, Weekday } from "./types";
+import { DaySchedule, Plan, ScheduleValue, Weekday } from "./types";
 
 /** Monday-first, matching how the plan modal lays out the week. */
 export const WEEKDAYS: Weekday[] = [
@@ -34,16 +34,38 @@ export function weekdayKey(dateISO: string): Weekday | null {
   return WEEKDAYS[idx];
 }
 
-/** The scheduled value (routine basename, "rest", or null) for a date under a plan. */
-export function routineForDate(plan: Plan | null, dateISO: string): ScheduleValue {
-  if (!plan) return null;
+/** A day's slots as a list, whether it was stored as one value or several. */
+export function dayList(value: DaySchedule): ScheduleValue[] {
+  return Array.isArray(value) ? value : [value];
+}
+
+/** The whole day under a plan, in training order. */
+export function dayForDate(plan: Plan | null, dateISO: string): ScheduleValue[] {
+  if (!plan) return [];
   const key = weekdayKey(dateISO);
-  if (!key) return null;
-  return plan.schedule[key] ?? null;
+  if (!key) return [];
+  return dayList(plan.schedule[key] ?? null).filter((v) => v != null || false);
+}
+
+/** Just the routines to train on a date — "rest" and unset slots dropped. */
+export function slotsForDate(plan: Plan | null, dateISO: string): string[] {
+  return dayForDate(plan, dateISO).filter((v): v is string => typeof v === "string" && v !== "rest");
+}
+
+/** A rest day is one that says "rest" and schedules nothing — not merely an empty one. */
+export function isRestDay(plan: Plan | null, dateISO: string): boolean {
+  const day = dayForDate(plan, dateISO);
+  return day.some((v) => v === "rest") && slotsForDate(plan, dateISO).length === 0;
+}
+
+/** The first slot of a date. Kept so single-session callers read unchanged. */
+export function routineForDate(plan: Plan | null, dateISO: string): ScheduleValue {
+  const day = dayForDate(plan, dateISO);
+  return day.find((v) => typeof v === "string" && v !== "rest") ?? day[0] ?? null;
 }
 
 /** An empty schedule (every day unset). */
-export function emptySchedule(): Record<Weekday, ScheduleValue> {
+export function emptySchedule(): Record<Weekday, DaySchedule> {
   return {
     monday: null,
     tuesday: null,

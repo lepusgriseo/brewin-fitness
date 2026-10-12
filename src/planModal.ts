@@ -1,7 +1,7 @@
 import { App, Modal, Notice, Setting, TFile } from "obsidian";
 import type BrewinFitnessPlugin from "./main";
-import { emptySchedule, WEEKDAYS, WEEKDAY_LABELS } from "./schedule";
-import { Plan, PlanSchedule, ScheduleValue } from "./types";
+import { dayList, emptySchedule, WEEKDAYS, WEEKDAY_LABELS } from "./schedule";
+import { Plan, PlanSchedule, ScheduleValue, Weekday } from "./types";
 
 const REST = "__rest__";
 const NONE = "__none__";
@@ -9,6 +9,7 @@ const NONE = "__none__";
 /** Create or edit a plan: a Monday–Sunday map of routines / rest. */
 export class PlanModal extends Modal {
   private name: string;
+  private days!: HTMLElement;
   private schedule: PlanSchedule;
   private makeActive: boolean;
 
@@ -27,16 +28,8 @@ export class PlanModal extends Modal {
     nameInput.value = this.name;
     nameInput.addEventListener("input", () => (this.name = nameInput.value));
 
-    const routines = this.plugin.routines.getRoutines();
-    for (const day of WEEKDAYS) {
-      new Setting(contentEl).setName(WEEKDAY_LABELS[day]).addDropdown((d) => {
-        d.addOption(NONE, "— none —");
-        d.addOption(REST, "Rest");
-        routines.forEach((r) => d.addOption(r.name, r.name));
-        d.setValue(scheduleToOption(this.schedule[day]));
-        d.onChange((v) => (this.schedule[day] = optionToSchedule(v)));
-      });
-    }
+    this.days = contentEl.createDiv();
+    this.renderDays();
 
     new Setting(contentEl)
       .setName("Make this the active plan")
@@ -46,6 +39,47 @@ export class PlanModal extends Modal {
     const btns = contentEl.createDiv({ cls: "brewin-fitness-buttons" });
     btns.createEl("button", { text: "Cancel" }).addEventListener("click", () => this.close());
     btns.createEl("button", { text: this.existing ? "Save" : "Create", cls: "mod-cta" }).addEventListener("click", () => this.save());
+  }
+
+  /**
+   * One row per day, with a dropdown per session plus a spare at the end — so a day grows a second
+   * session (a morning PT session and an evening lift) by filling the spare, and loses one by
+   * setting it back to "none". Nothing in the UI fixes the number of sessions at two.
+   */
+  private renderDays(): void {
+    const routines = this.plugin.routines.getRoutines();
+    this.days.empty();
+    for (const day of WEEKDAYS) {
+      const slots = dayList(this.schedule[day]).filter((v) => v != null) as ScheduleValue[];
+      const setting = new Setting(this.days).setName(WEEKDAY_LABELS[day]);
+      if (slots.length > 1) setting.setDesc(`${slots.length} sessions, in order`);
+
+      // The spare slot is the last dropdown; selecting something in it adds a session.
+      [...slots, null].forEach((slot, i) => {
+        setting.addDropdown((d) => {
+          d.addOption(NONE, i < slots.length ? "— remove —" : "＋ add");
+          d.addOption(REST, "Rest");
+          routines.forEach((r) => d.addOption(r.name, r.name));
+          d.setValue(scheduleToOption(slot));
+          d.onChange((v) => {
+            const next = [...slots];
+            const chosen = optionToSchedule(v);
+            if (i < slots.length) {
+              if (chosen == null) next.splice(i, 1);
+              else next[i] = chosen;
+            } else if (chosen != null) {
+              next.push(chosen);
+            }
+            this.setDay(day, next);
+            this.renderDays();
+          });
+        });
+      });
+    }
+  }
+
+  private setDay(day: Weekday, slots: ScheduleValue[]): void {
+    this.schedule[day] = slots.length === 0 ? null : slots.length === 1 ? slots[0] : slots;
   }
 
   private async save(): Promise<void> {

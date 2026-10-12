@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { inferMeasurement, primaryMetric, setVolume, setPace, formatSet, e1rmForSet } from "../src/setMetrics";
+import { e1rmForSet, fieldsFor, formatSet, inferMeasurement, primaryMetric, setPace, setVolume } from "../src/setMetrics";
 import { LoggedSet } from "../src/types";
 
 const base: LoggedSet = {
@@ -46,4 +46,11 @@ test("formatSet renders type-appropriate strings", () => {
   assert.equal(formatSet({ ...base, reps: 12 }, "bodyweight-reps"), "12 reps");
   assert.equal(formatSet({ ...base, duration: 45 }, "timed-hold"), "45s");
   assert.equal(formatSet({ ...base, distance: 5, time: 1500 }, "cardio-distance"), "5 km @ 5:00/km");
+});
+
+test("a weighted ruck records its vest load", () => {
+  // The vest is the thing that progresses on a ruck, so cardio sets get a weight box and show it.
+  assert.deepEqual(fieldsFor("cardio-distance"), ["distance", "time", "weight", "ascent", "hr"]);
+  assert.equal(formatSet({ ...base, distance: 6, time: 3600, weight: 9 }, "cardio-distance"), "6 km @ 10:00/km +9");
+  assert.equal(formatSet({ ...base, distance: 5, time: 1500 }, "cardio-distance"), "5 km @ 5:00/km", "a plain run is unchanged");
 });

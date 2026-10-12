@@ -105,27 +105,43 @@ export default class BrewinFitnessPlugin extends Plugin {
     new SessionModal(this.app, this, (path) => this.openSession(path)).open();
   }
 
-  async startScheduledToday(): Promise<void> {
-    const today = todayISO();
-    const existing = this.sessions.getForDate(today);
-    if (existing) {
-      this.openSession(existing.path);
+  /**
+   * Start (or reopen) one named routine on a date. The dashboard calls this per slot, so a day with
+   * a morning and an evening session opens the right one rather than whichever came first.
+   */
+  async startScheduledRoutine(routineName: string, dateISO: string): Promise<void> {
+    const already = this.sessions.getForRoutineOnDate(routineName, dateISO);
+    if (already) {
+      this.openSession(already.path);
       return;
     }
-    const scheduled = this.plans.scheduledFor(today);
-    if (!scheduled || scheduled === "rest") {
-      new Notice(scheduled === "rest" ? "Today is a rest day." : "Nothing scheduled today.");
-      this.startSessionFlow();
-      return;
-    }
-    const routine = this.routines.getByName(scheduled);
+    const routine = this.routines.getByName(routineName);
     if (!routine) {
-      new Notice(`Routine "${scheduled}" not found.`);
+      new Notice(`Routine "${routineName}" not found.`);
       return;
     }
     const plan = this.plans.getActivePlan();
-    const file = await this.sessions.startSession(routine, today, plan?.name ?? null);
+    const file = await this.sessions.startSession(routine, dateISO, plan?.name ?? null);
     this.openSession(file.path);
+  }
+
+  async startScheduledToday(): Promise<void> {
+    const today = todayISO();
+    const slots = this.plans.slotsFor(today);
+    if (slots.length === 0) {
+      new Notice(this.plans.isRestDay(today) ? "Today is a rest day." : "Nothing scheduled today.");
+      this.startSessionFlow();
+      return;
+    }
+    // The next one not yet logged, so running the command twice in a day gives you the evening
+    // session rather than reopening the morning one.
+    const next = slots.find((r) => !this.sessions.getForRoutineOnDate(r, today));
+    if (!next) {
+      const last = this.sessions.getForRoutineOnDate(slots[slots.length - 1], today)!;
+      this.openSession(last.path);
+      return;
+    }
+    await this.startScheduledRoutine(next, today);
   }
 
   async openSession(path: string): Promise<void> {

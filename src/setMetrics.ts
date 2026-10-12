@@ -88,7 +88,8 @@ export function formatSet(set: LoggedSet, type?: MeasurementType): string {
     case "cardio-distance": {
       const pace = setPace(set);
       const dist = `${round1(n(set.distance))} km`;
-      return pace != null ? `${dist} @ ${formatPace(pace)}/km` : dist;
+      const vest = set.weight != null ? ` +${round1(n(set.weight))}` : "";
+      return (pace != null ? `${dist} @ ${formatPace(pace)}/km` : dist) + vest;
     }
   }
 }
@@ -103,6 +104,8 @@ export function fieldsFor(type: MeasurementType): Array<keyof LoggedSet> {
     case "timed-hold":
       return ["duration", "weight"];
     case "cardio-distance":
-      return ["distance", "time", "ascent", "hr"];
+      // `weight` is here for the weighted ruck, whose progression variable is the vest rather than
+      // the distance. A plain run simply leaves it blank.
+      return ["distance", "time", "weight", "ascent", "hr"];
   }
 }

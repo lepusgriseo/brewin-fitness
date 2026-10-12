@@ -70,7 +70,16 @@ export interface Routine {
 /** A value is a routine wikilink basename, the literal "rest", or null (unset). */
 export type ScheduleValue = string | "rest" | null;
 
-export type PlanSchedule = Record<Weekday, ScheduleValue>;
+/**
+ * What a day holds: one slot, or several in the order they are trained.
+ *
+ * A single value stays a plain string in frontmatter so every plan written before this existed
+ * round-trips untouched; a day with two sessions (a morning PT session and an evening lift) is
+ * written as a YAML list.
+ */
+export type DaySchedule = ScheduleValue | ScheduleValue[];
+
+export type PlanSchedule = Record<Weekday, DaySchedule>;
 
 export interface Plan {
   path: string;

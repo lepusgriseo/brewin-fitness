@@ -2,6 +2,7 @@ import { ItemView, Notice, WorkspaceLeaf } from "obsidian";
 import type BrewinFitnessPlugin from "./main";
 import { blankSet } from "./sessionStore";
 import { fieldsFor, formatSet } from "./setMetrics";
+import { beatenToday, Benchmark, benchmarkFor, delta, previousSet, verdict } from "./comparison";
 import { LoggedSet, MeasurementType, Session, SessionVitals } from "./types";
 
 export const FITNESS_SESSION_VIEW_TYPE = "brewin-fitness-session";
@@ -107,17 +108,12 @@ export class SessionView extends ItemView {
     const target = this.targetFor(name);
     if (target) head.createSpan({ cls: "brewin-fitness-ex-target", text: target });
 
-    const last = this.plugin.sessions.lastPerformance(name, session.date);
-    if (last.length) {
-      block.createDiv({
-        cls: "brewin-fitness-ex-last",
-        text: "Last: " + last.map((s) => formatSet(s, type)).join(", "),
-      });
-    }
+    const bench = this.benchmarkFor(name, type);
+    this.renderBenchmark(block, bench, type, indices.map((i) => session.sets[i]));
 
     const table = block.createDiv({ cls: "brewin-fitness-sets" });
     const fields = fieldsFor(type);
-    indices.forEach((idx, n) => this.renderSetRow(table, idx, n + 1, fields, type));
+    indices.forEach((idx, n) => this.renderSetRow(table, idx, n + 1, fields, type, bench));
 
     block.createEl("button", { text: "＋ Add set", cls: "brewin-fitness-addset" }).addEventListener("click", async () => {
       const lastOfEx = indices.length ? session.sets[indices[indices.length - 1]] : undefined;
@@ -127,7 +123,50 @@ export class SessionView extends ItemView {
     });
   }
 
-  private renderSetRow(table: HTMLElement, index: number, ordinal: number, fields: Array<keyof LoggedSet>, type: MeasurementType): void {
+  /**
+   * What to beat, shown above the boxes: when it was last done, what was logged, the number to
+   * beat, and the all-time best. The chip flips to "beaten" as soon as a set clears it, which is
+   * the whole point of having it on screen while you are still mid-session.
+   */
+  private renderBenchmark(block: HTMLElement, b: Benchmark, type: MeasurementType, todaySets: LoggedSet[]): void {
+    if (!b.lastDate && b.best == null) return;
+    const row = block.createDiv({ cls: "brewin-fitness-ex-last" });
+
+    if (b.lastDate) {
+      row.createSpan({ cls: "brewin-fitness-last-date", text: `Last ${b.lastDate}` });
+      row.createSpan({ text: " · " + b.lastSets.map((s) => formatSet(s, type)).join(", ") });
+    }
+    if (b.target != null) {
+      const beaten = beatenToday(todaySets, b);
+      const chip = row.createSpan({ cls: "brewin-fitness-beat" + (beaten ? " beaten" : "") });
+      chip.setText(beaten ? `✓ beaten (${this.fmt(b.target, b.field)})` : `beat ${this.fmt(b.target, b.field)}`);
+      chip.setAttr("aria-label", b.lowerIsBetter ? "Lower is better" : "Higher is better");
+    }
+    if (b.best != null && b.best !== b.target) {
+      row.createSpan({ cls: "brewin-fitness-pb", text: `PB ${this.fmt(b.best, b.field)}${b.bestDate ? ` (${b.bestDate})` : ""}` });
+    }
+  }
+
+  /** The benchmark for one exercise. A routine that prescribes a distance makes the clock the score. */
+  private benchmarkFor(name: string, type: MeasurementType): Benchmark {
+    const session = this.session!;
+    const routine = session.routine ? this.plugin.routines.getByName(session.routine) : null;
+    const re = routine?.exercises.find((e) => e.exercise.toLowerCase() === name.toLowerCase());
+    const fixedDistance = re?.targetDistance != null;
+    return benchmarkFor(this.plugin.sessions.getSessions(), name, type, fixedDistance, session.date);
+  }
+
+  private fmt(v: number, field: Benchmark["field"]): string {
+    if (field === "duration" || field === "time") {
+      const m = Math.floor(v / 60);
+      const s = Math.round(v % 60);
+      return m ? `${m}:${String(s).padStart(2, "0")}` : `${s}s`;
+    }
+    const r = Math.round(v * 10) / 10;
+    return field === "weight" ? `${r} kg` : field === "distance" ? `${r} km` : String(r);
+  }
+
+  private renderSetRow(table: HTMLElement, index: number, ordinal: number, fields: Array<keyof LoggedSet>, type: MeasurementType, bench?: Benchmark): void {
     const session = this.session!;
     const set = session.sets[index];
     const row = table.createDiv({ cls: "brewin-fitness-set-row" + (set.done ? " done" : "") });
@@ -138,7 +177,12 @@ export class SessionView extends ItemView {
       const inp = wrap.createEl("input", { type: "number" });
       inp.setAttribute("inputmode", "decimal");
       inp.setAttribute("aria-label", String(field));
-      inp.placeholder = FIELD_LABEL[field] ?? String(field);
+      // Last time's value becomes the placeholder, so the number to beat sits in the box you are
+      // typing into rather than in a line above it.
+      const prev = bench ? previousSet(bench, ordinal) : null;
+      const prevVal = prev && typeof prev[field] === "number" ? (prev[field] as number) : null;
+      inp.placeholder = prevVal != null ? String(prevVal) : FIELD_LABEL[field] ?? String(field);
+      if (prevVal != null) inp.setAttr("title", `Last time: ${prevVal}`);
       const cur = set[field];
       if (typeof cur === "number") inp.value = String(cur);
       inp.addEventListener("input", () => {
@@ -147,6 +191,21 @@ export class SessionView extends ItemView {
       });
       inp.addEventListener("change", () => this.flush());
       wrap.createSpan({ cls: "brewin-fitness-set-unit", text: FIELD_LABEL[field] ?? "" });
+
+      // Only the field being competed on gets a verdict — a delta on every box is noise.
+      if (bench && field === bench.field && prevVal != null) {
+        const v = verdict(typeof cur === "number" ? cur : null, prevVal, bench.lowerIsBetter);
+        const d = delta(typeof cur === "number" ? cur : null, prevVal);
+        if (v && d != null) {
+          // The arrow carries better/worse; the number is unsigned. Signing it as well produces
+          // "▲ −18s" on a run that got faster, which reads as a contradiction.
+          const arrow = v === "better" ? "▲" : "▼";
+          wrap.createSpan({
+            cls: `brewin-fitness-delta ${v}`,
+            text: v === "same" ? "=" : `${arrow} ${this.fmt(Math.abs(d), bench.field)}`,
+          });
+        }
+      }
     }
 
     const done = row.createEl("button", { cls: "brewin-fitness-set-done" + (set.done ? " done" : ""), text: set.done ? "✓" : "○" });

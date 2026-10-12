@@ -53,6 +53,17 @@ export class SessionStore {
     return this.getSessions().find((s) => s.date === dateISO) ?? null;
   }
 
+  /** Every session on a date — a day can hold a morning and an evening session. */
+  getAllForDate(dateISO: string): Session[] {
+    return this.getSessions().filter((s) => s.date === dateISO);
+  }
+
+  /** The session logging a particular routine on a date, if it has been started. */
+  getForRoutineOnDate(routineName: string, dateISO: string): Session | null {
+    const want = routineName.toLowerCase();
+    return this.getAllForDate(dateISO).find((s) => (s.routine ?? "").toLowerCase() === want) ?? null;
+  }
+
   /**
    * Create a new session note for a date, pre-seeded from a routine's target scheme
    * (one blank set per target set). Ad-hoc sessions (routine=null) start empty.

@@ -90,3 +90,31 @@ test("session parses sets list and vitals object, round-trips", () => {
   assert.equal(v.avg_hr, 138);
   assert.equal("training_effect" in v, false); // null dropped
 });
+
+test("a day with two sessions round-trips, and a single one stays a plain string", () => {
+  // AM military + PM lift on the same day; Wednesday has only one session.
+  const fm: Record<string, unknown> = {
+    schedule: {
+      monday: ["[[M-AM Mon PT Test]]", "[[S-PM Mon Lower A]]"],
+      wednesday: "[[M-AM Wed Ruck & Mobility]]",
+      sunday: "rest",
+    },
+  };
+  const p = planFromFrontmatter(fm, "p.md", "Military AM + PM");
+  assert.deepEqual(p.schedule.monday, ["M-AM Mon PT Test", "S-PM Mon Lower A"]);
+  assert.equal(p.schedule.wednesday, "M-AM Wed Ruck & Mobility");
+  assert.equal(p.schedule.sunday, "rest");
+
+  const out: Record<string, unknown> = {};
+  applyPlanToFrontmatter(out, p);
+  const sched = out.schedule as Record<string, string | string[]>;
+  assert.deepEqual(sched.monday, ["[[M-AM Mon PT Test]]", "[[S-PM Mon Lower A]]"]);
+  assert.equal(sched.wednesday, "[[M-AM Wed Ruck & Mobility]]", "one session must not become a list");
+  assert.equal(sched.sunday, "rest");
+  assert.equal(sched.tuesday, "");
+});
+
+test("a one-item list collapses, so editing a day down to one session leaves no list behind", () => {
+  const p = planFromFrontmatter({ schedule: { friday: ["[[Murph]]"] } }, "p.md", "X");
+  assert.equal(p.schedule.friday, "Murph");
+});

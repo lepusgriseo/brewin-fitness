@@ -56,18 +56,34 @@ export class DashboardView extends ItemView {
       );
     } else {
       card.createDiv({ cls: "brewin-fitness-today-plan", text: `Plan: ${plan.name}` });
-      const scheduled = this.plugin.plans.scheduledFor(today);
-      const existing = this.plugin.sessions.getForDate(today);
+      const slots = this.plugin.plans.slotsFor(today);
 
-      if (existing) {
-        card.createDiv({ cls: "brewin-fitness-today-routine", text: existing.routine ? `Logged: ${existing.routine}` : "Session in progress" });
-        card.createEl("button", { text: "Open today's session", cls: "mod-cta" }).addEventListener("click", () => this.plugin.openSession(existing.path));
-      } else if (scheduled === "rest" || scheduled == null) {
-        card.createDiv({ cls: "brewin-fitness-today-rest", text: scheduled === "rest" ? "🛌 Rest day" : "Nothing scheduled today" });
+      if (slots.length === 0) {
+        const rest = this.plugin.plans.isRestDay(today);
+        card.createDiv({ cls: "brewin-fitness-today-rest", text: rest ? "🛌 Rest day" : "Nothing scheduled today" });
         card.createEl("button", { text: "Start a session anyway" }).addEventListener("click", () => this.plugin.startSessionFlow());
       } else {
-        card.createDiv({ cls: "brewin-fitness-today-routine", text: `Scheduled: ${scheduled}` });
-        card.createEl("button", { text: `Start "${scheduled}"`, cls: "mod-cta" }).addEventListener("click", () => this.plugin.startScheduledToday());
+        // A day can hold a morning and an evening session, so each scheduled routine gets its own
+        // row: open it if it is already going, start it if it is not.
+        for (const routine of slots) {
+          const row = card.createDiv({ cls: "brewin-fitness-today-slot" });
+          const logged = this.plugin.sessions.getForRoutineOnDate(routine, today);
+          row.createSpan({ cls: "brewin-fitness-today-routine", text: routine });
+          if (logged) {
+            row.createSpan({ cls: "brewin-fitness-today-flag", text: logged.status === "complete" ? "✓ done" : "in progress" });
+            row.createEl("button", { text: "Open" }).addEventListener("click", () => this.plugin.openSession(logged.path));
+          } else {
+            row.createEl("button", { text: "Start", cls: "mod-cta" }).addEventListener("click", () => this.plugin.startScheduledRoutine(routine, today));
+          }
+        }
+        // Anything logged today that the plan did not ask for — an extra or a swapped session.
+        for (const s of this.plugin.sessions.getAllForDate(today)) {
+          if (s.routine && slots.some((r) => r.toLowerCase() === s.routine!.toLowerCase())) continue;
+          const row = card.createDiv({ cls: "brewin-fitness-today-slot" });
+          row.createSpan({ cls: "brewin-fitness-today-routine", text: s.routine ?? "Ad-hoc" });
+          row.createSpan({ cls: "brewin-fitness-today-flag", text: "unplanned" });
+          row.createEl("button", { text: "Open" }).addEventListener("click", () => this.plugin.openSession(s.path));
+        }
       }
     }
 
