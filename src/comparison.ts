@@ -37,6 +37,8 @@ export interface Benchmark {
   /** The best value ever recorded before today, and when. */
   best: number | null;
   bestDate: string | null;
+  /** The routine the comparison was limited to, or null when any session counted. */
+  routine: string | null;
 }
 
 /**
@@ -115,6 +117,12 @@ function firstDistance(sets: LoggedSet[]): number | null {
  * `refDistance` is today's distance (or the prescribed one) for a fixed-distance run. When last
  * time's distance differs from it, the comparison switches from time to pace, because a time over
  * a different distance is not a number anyone can beat.
+ *
+ * `routine`, when given, limits both "last time" and the best to earlier sessions of that routine.
+ * Push-ups in a smoke session are not push-ups in a max test or a Garmin strength workout — the
+ * first AM Smoke Session was shown 50 push-ups and 100 squats from an unrelated 18 Sep workout as
+ * the number to beat. A routine's first session therefore has nothing to beat, and says so. Without
+ * a routine (an ad-hoc session) any session counts, as before.
  */
 export function benchmarkFor(
   sessions: Session[],
@@ -122,11 +130,13 @@ export function benchmarkFor(
   type: MeasurementType,
   fixedDistance: boolean,
   beforeISO: string,
-  refDistance: number | null = null
+  refDistance: number | null = null,
+  routine: string | null = null
 ): Benchmark {
   // Tallies are left out: ten reps on the hour is not "last time" for a max test or a working set.
   const earlier = sessions
     .filter((s) => s.kind !== "tally" && s.date < beforeISO && setsOf(s, exercise).some(hasValue))
+    .filter((s) => routine === null || sameLink(s.routine, routine))
     .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
 
   const last = earlier[0] ?? null;
@@ -151,7 +161,7 @@ export function benchmarkFor(
     }
   }
 
-  return { field, lowerIsBetter: lower, lastDate: last?.date ?? null, lastSets, target: bestOf(lastSets, field), best, bestDate };
+  return { field, lowerIsBetter: lower, lastDate: last?.date ?? null, lastSets, target: bestOf(lastSets, field), best, bestDate, routine };
 }
 
 /** A set that holds a result — a blank set, or one carrying only its seeded distance, is not history. */

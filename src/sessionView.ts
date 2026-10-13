@@ -219,7 +219,8 @@ export class SessionView extends ItemView {
       const today = indices.map((i) => session.sets[i]);
       const refDistance =
         type === "cardio-distance" ? today.find((x) => (x.distance ?? 0) > 0)?.distance ?? target?.targetDistance ?? null : null;
-      const bench = benchmarkFor(this.history, name, type, target?.targetDistance != null, session.date, refDistance);
+      // Compared within this routine only: last time's smoke session, not the last push-ups anywhere.
+      const bench = benchmarkFor(this.history, name, type, target?.targetDistance != null, session.date, refDistance, session.routine);
       const ctx: ExCtx = {
         name,
         type,
@@ -369,7 +370,11 @@ export class SessionView extends ItemView {
    */
   private drawBenchmark(card: HTMLElement, ctx: ExCtx): void {
     const b = ctx.bench;
-    if (!b.lastDate && b.best == null) return;
+    if (!b.lastDate && b.best == null) {
+      // Said rather than left blank, so an empty line does not look like lost history.
+      if (b.routine) card.createDiv({ cls: "brewin-fitness-ex-last brewin-fitness-ex-first", text: `First time in ${b.routine} — today sets the mark` });
+      return;
+    }
     const row = card.createDiv({ cls: "brewin-fitness-ex-last" });
     if (b.lastDate) {
       row.createSpan({ cls: "brewin-fitness-last-date", text: `Last ${shortDate(b.lastDate)}` });
@@ -382,7 +387,8 @@ export class SessionView extends ItemView {
       this.paintChip(ctx);
     }
     if (b.best != null && b.best !== b.target) {
-      row.createSpan({ cls: "brewin-fitness-pb", text: `PB ${formatBeat(b.best, b.field)}${b.bestDate ? ` · ${shortDate(b.bestDate)}` : ""}` });
+      const pb = row.createSpan({ cls: "brewin-fitness-pb", text: `PB ${formatBeat(b.best, b.field)}${b.bestDate ? ` · ${shortDate(b.bestDate)}` : ""}` });
+      if (b.routine) pb.setAttr("aria-label", `Best in ${b.routine}`);
     }
   }
 

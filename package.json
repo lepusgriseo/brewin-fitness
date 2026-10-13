@@ -1,6 +1,6 @@
 {
   "name": "brewin-fitness",
-  "version": "1.6.0",
+  "version": "1.6.1",
   "description": "First-party personal fitness tracker for Obsidian",
   "main": "main.js",
   "type": "module",

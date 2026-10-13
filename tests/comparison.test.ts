@@ -199,3 +199,32 @@ test("tally sets are never 'last time' for a workout", () => {
   assert.equal(b.lastDate, "2026-10-05", "the hourly tens are not the number to beat");
   assert.equal(b.target, 25);
 });
+
+// ── Within a routine ─────────────────────────────────────────────────────────
+const inRoutine = (date: string, routine: string | null, sets: LoggedSet[]): Session => ({ ...session(date, sets), routine });
+
+test("last time is this routine's last session, not the exercise's last appearance anywhere", () => {
+  const history = [
+    inRoutine("2026-10-06", "AM Smoke Session", [set({ exercise: "Push-up", reps: 12 }), set({ exercise: "Push-up", reps: 10 })]),
+    inRoutine("2026-09-18", null, [set({ exercise: "Push-up", reps: 50 })]), // a Garmin strength workout
+    inRoutine("2026-10-09", "AM PT Test", [set({ exercise: "Push-up", reps: 40 })]),
+  ];
+  const b = benchmarkFor(history, "Push-up", "bodyweight-reps", false, "2026-10-13", null, "AM Smoke Session");
+  assert.equal(b.lastDate, "2026-10-06");
+  assert.equal(b.target, 12);
+  assert.equal(b.best, 12, "the best is this routine's best too, not the 50 from elsewhere");
+  assert.equal(b.routine, "AM Smoke Session");
+});
+
+test("a routine's first session has nothing to beat", () => {
+  const history = [inRoutine("2026-09-18", null, [set({ exercise: "Squat", reps: 100 })])];
+  const b = benchmarkFor(history, "Squat", "bodyweight-reps", false, "2026-10-13", null, "[[AM Smoke Session]]");
+  assert.deepEqual([b.lastDate, b.target, b.best], [null, null, null]);
+});
+
+test("an ad-hoc session (no routine) still compares against any session", () => {
+  const history = [inRoutine("2026-09-18", null, [set({ exercise: "Squat", reps: 100 })]), inRoutine("2026-10-06", "AM Smoke Session", [set({ exercise: "Squat", reps: 20 })])];
+  const b = benchmarkFor(history, "Squat", "bodyweight-reps", false, "2026-10-13");
+  assert.equal(b.lastDate, "2026-10-06");
+  assert.equal(b.best, 100);
+});
