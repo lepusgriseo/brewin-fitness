@@ -1,7 +1,7 @@
 {
   "id": "brewin-fitness",
   "name": "Brewin Fitness",
-  "version": "1.6.1",
+  "version": "1.6.2",
   "minAppVersion": "1.4.0",
   "description": "First-party fitness tracker: plans with one or two sessions a day, routines, an exercise catalog, phone-first set logging with last-time targets, a rest timer and steppers, a one-tap tally for small sets through the day, progression charts, and a missed-sessions backlog shared with the other Brewin plugins.",
   "author": "lepusalbus",

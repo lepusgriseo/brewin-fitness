@@ -681,7 +681,7 @@ body.theme-dark .brewin-fitness-beat.beaten {
   align-items: center;
   gap: 10px;
   margin: 0 -14px;
-  padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px));
+  padding: 10px 14px calc(10px + var(--safe-area-inset-bottom, 0px));
   background: var(--background-primary);
   border-top: 1px solid var(--background-modifier-border);
   overflow: hidden;
@@ -1079,6 +1079,38 @@ body.is-phone .brewin-fitness-bar {
   margin: 0 -10px;
   padding-left: 10px;
   padding-right: 10px;
+}
+
+/* Room for Obsidian's navigation bar. The floating bar (and the one in auto full screen) is fixed
+   over the bottom of the view instead of sitting below it, and Obsidian only makes room for it in
+   notes and Bases — so the last card scrolled under it and the Finish button sat behind it. The room
+   is measured from the bar itself (its float gap plus its height; Obsidian's own measure leaves the
+   gap out) and drops to nothing while the keyboard is up, when Obsidian moves the bar off screen. */
+body.is-phone {
+  --brewin-fitness-nav-room: 0px;
+}
+body.is-phone.auto-full-screen {
+  --brewin-fitness-nav-room: max(0px, calc(var(--navbar-height, 0px) - var(--keyboard-height, 0px)));
+}
+body.is-phone.is-floating-nav {
+  --brewin-fitness-nav-room: max(
+    0px,
+    calc(var(--navbar-bottom-offset, 0px) + var(--navbar-height, 0px) - var(--keyboard-height, 0px))
+  );
+}
+body.is-phone .brewin-fitness-dashboard,
+body.is-phone .brewin-fitness-library,
+body.is-phone .brewin-fitness-progression {
+  padding-bottom: calc(var(--brewin-fitness-nav-room) + var(--size-4-8));
+}
+/* The session's pinned bar is its last child: it reaches the bottom edge and carries the room inside
+   itself, so the nav bar floats over the bar's own background rather than over a set. A docked nav
+   bar already covers the safe area, so then the bar needs none of its own. */
+body.is-phone .brewin-fitness-session {
+  padding-bottom: 0;
+}
+body.is-phone .brewin-fitness-bar {
+  padding-bottom: calc(10px + var(--brewin-fitness-nav-room));
 }
 body.is-phone .brewin-fitness-toolbar button,
 body.is-phone .brewin-fitness-toolbar select,
