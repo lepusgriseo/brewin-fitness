@@ -23,9 +23,14 @@ every set you actually logged — as notes, with the charts drawn from them.
   by a separate sync script) and are read alongside logged sessions, so the dashboard shows both.
   There is also a manual *New activity* command for when the sync cannot reach Garmin.
 - **Wellness into day notes.** A command writes the day's vitals into the periodic day note's
-  frontmatter, where the rest of the vault's dashboards can already see them.
+  frontmatter, where the rest of the vault's dashboards can already see them. A day note it has to
+  create is made from the day-note template (Settings → *Day note template*), so it matches every other.
 - **A missed-session backlog** shared with the sibling Brewin plugins, so falling behind here costs
   you something in Brewin Habits' reward economy.
+- **Numbers for review notes.** A read-only `api.range("YYYY-MM-DD", "YYYY-MM-DD")`, called from
+  dataviewjs, returns how much of the active plan was logged over those days (counted only from when
+  the plan began, and only days that are over), the workouts, tally totals, activities by type, and any
+  personal record that beat an earlier best. The vault's weekly and monthly reviews use it.
 
 ## The notes it reads
 

@@ -22,6 +22,7 @@ import { Exercise } from "./types";
 import { TallyStore } from "./tallyStore";
 import { TallyModal } from "./tallyModal";
 import { formatTally, tallyAmount, tallyDay } from "./tally";
+import { fitnessRange, FitnessRange } from "./rangeSummary";
 
 export default class BrewinFitnessPlugin extends Plugin {
   settings!: BrewinFitnessSettings;
@@ -36,6 +37,25 @@ export default class BrewinFitnessPlugin extends Plugin {
   private tallyCommandIds = new Set<string>();
   private lastTallyTap = new Map<string, number>();
   private refreshQueued = false;
+
+  /**
+   * Read-only, for notes: `app.plugins.plugins["brewin-fitness"].api.range("2026-10-19", "2026-10-25")`
+   * from dataviewjs — plan adherence, workouts, tallies, activities and records over the range.
+   * The review notes (`00_Systems/Scripts/Review/view.js`) are the caller; `version` lets them
+   * notice a change of shape.
+   */
+  readonly api = {
+    version: 1,
+    range: (fromISO: string, toISO: string): FitnessRange =>
+      fitnessRange({
+        from: fromISO,
+        to: toISO,
+        today: todayISO(),
+        plan: this.plans.getActivePlan(),
+        sessions: this.sessions.getSessions(),
+        activities: this.activities.getActivities(),
+      }),
+  };
 
   async onload(): Promise<void> {
     await this.loadSettings();

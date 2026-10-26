@@ -74,7 +74,7 @@ export class WellnessModal extends Modal {
       new Notice("Nothing to save — fill in at least one field");
       return;
     }
-    await upsertDayMetrics(this.app, this.settings.dayNotesFolder, this.date, metrics);
+    await upsertDayMetrics(this.app, this.settings.dayNotesFolder, this.date, metrics, this.settings.dayNoteTemplate);
     new Notice(`Wellness saved for ${this.date} (${Object.keys(metrics).length} fields)`);
     this.onSaved();
     this.close();

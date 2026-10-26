@@ -1,9 +1,10 @@
 import { App, TFile } from "obsidian";
 import { ensureFolder, fileByPath } from "./storeUtils";
+import { newDayNote } from "./dayTemplate";
 
 /**
- * Merge a set of scalar frontmatter keys into a daily note, creating a minimal
- * note (matching what `garmin-sync` would create) when it doesn't exist yet.
+ * Merge a set of scalar frontmatter keys into a daily note, creating it from the day-note
+ * template (the same note `garmin-sync` and core Daily notes make) when it doesn't exist yet.
  * Only the passed keys are written; everything else in the note is left alone.
  */
 export async function upsertDayMetrics(
@@ -11,13 +12,15 @@ export async function upsertDayMetrics(
   folder: string,
   dateISO: string,
   metrics: Record<string, number | string>,
+  templatePath = "",
 ): Promise<void> {
   const path = `${folder}/${dateISO}.md`;
   let file = fileByPath(app, path);
   if (!(file instanceof TFile)) {
     await ensureFolder(app, folder);
-    const skeleton = `---\nup: "[[Days]]"\ntags:\n  - Periodic/Day\n---\n\n# ${dateISO}\n`;
-    file = await app.vault.create(path, skeleton);
+    const template = templatePath ? fileByPath(app, templatePath) : null;
+    const text = template instanceof TFile ? await app.vault.read(template) : null;
+    file = await app.vault.create(path, newDayNote(text, dateISO));
   }
   await app.fileManager.processFrontMatter(file, (fm) => {
     for (const [k, v] of Object.entries(metrics)) {

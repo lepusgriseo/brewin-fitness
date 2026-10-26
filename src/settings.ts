@@ -11,6 +11,8 @@ export interface BrewinFitnessSettings {
   activitiesFolder: string;
   /** Daily-notes folder — where "Log today's wellness" writes frontmatter metrics. */
   dayNotesFolder: string;
+  /** The note a new day note is made from, so one this plugin creates matches every other. */
+  dayNoteTemplate: string;
   hubNote: string;
   /** Path of the plan note currently driving the weekday schedule (or "" for none). */
   activePlanPath: string;
@@ -63,6 +65,7 @@ export const DEFAULT_SETTINGS: BrewinFitnessSettings = {
   sessionsArchiveFolder: "00_Systems/Fitness/Sessions/Archived",
   activitiesFolder: "00_Systems/Fitness/Activities",
   dayNotesFolder: "00_Systems/Calendar/Periodic/Days",
+  dayNoteTemplate: "_Template/Periodic/Day Template.md",
   hubNote: "Brewin Fitness",
   activePlanPath: "",
   weightUnit: "kg",
@@ -132,6 +135,7 @@ export class BrewinFitnessSettingTab extends PluginSettingTab {
     folder("Sessions archive folder", "Where 'Archive old sessions' moves past sessions.", "sessionsArchiveFolder");
     folder("Activities folder", "Where Garmin activity notes live (garmin-sync + the New-activity modal).", "activitiesFolder");
     folder("Daily-notes folder", "Where 'Log today's wellness' writes frontmatter metrics.", "dayNotesFolder");
+    folder("Day note template", "A day note 'Log today's wellness' has to create is made from this note (blank: a bare note).", "dayNoteTemplate");
     folder("Hub note", "Note linked as 'up' in generated notes.", "hubNote");
 
     new Setting(containerEl)
