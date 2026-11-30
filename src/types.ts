@@ -56,6 +56,11 @@ export interface RoutineExercise {
   targetTempo: string | null; // e.g. "3-1-1"
   targetDuration: number | null; // seconds (timed-hold)
   targetDistance: number | null; // km (cardio-distance)
+  /**
+   * A ladder of variations, easiest first, that `exercise` climbs (Push-up → Diamond → Archer).
+   * Absent or empty for an ordinary slot. Moving up rewrites `exercise`; the ladder stays put.
+   */
+  ladder?: string[];
 }
 
 export interface Routine {
@@ -121,8 +126,12 @@ export interface SessionVitals {
  * `tally` is a day's running count of small sets — ten push-ups an hour, say — rather than a
  * scheduled workout. It is real work, so it charts; but it never stands in for a planned session,
  * and it is never "last time" for a workout's numbers.
+ *
+ * `daily` is the daily workout that sits outside the plan (a foundation done every day). It is a
+ * real workout — it charts, sets records, and is "last time" for its own routine — but it never
+ * fills a plan slot, and a missed day is never a debt in adherence or the backlog.
  */
-export type SessionKind = "workout" | "tally";
+export type SessionKind = "workout" | "tally" | "daily";
 
 export interface Session {
   path: string;

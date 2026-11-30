@@ -8,7 +8,10 @@ import { inferMeasurement } from "./setMetrics";
 import { sameLink } from "./links";
 import { SessionModal } from "./sessionModal";
 import { renderTallyPanel } from "./tallyPanel";
-import { Session } from "./types";
+import { Routine, RoutineExercise, Session } from "./types";
+import { DailyDay, dailyStreak, dailyWeek } from "./daily";
+import { formatBar, LadderState, ladderState, SESSIONS_TO_MOVE_UP } from "./ladder";
+import { formatClock } from "./logging";
 import { weeklyActivitySummary, weekDailyPoints, WeekSummary } from "./activityStats";
 import { Activity } from "./activity";
 import { renderBarChart } from "./charts";
@@ -48,6 +51,7 @@ export class DashboardView extends ItemView {
     this.sessions = this.plugin.sessions.getSessions();
     this.renderToolbar(root);
     this.renderToday(root, today);
+    this.renderDaily(root, today);
     this.renderTally(root);
     this.renderWeek(root, today);
     this.renderBenchmarks(root, today);
@@ -104,14 +108,147 @@ export class DashboardView extends ItemView {
       const b = row.createEl("button", { cls: logged?.status === "complete" ? "" : "mod-cta", text: logged ? (logged.status === "complete" ? "Open" : "Continue") : "Start" });
       b.addEventListener("click", () => (logged ? this.plugin.openSession(logged.path) : this.plugin.startScheduledRoutine(routine, today)));
     }
-    // The day's tally has its own card; it is not an unplanned session.
-    for (const s of this.sessions.filter((x) => x.date === today && x.kind !== "tally")) {
+    // The day's tally and the daily workout have their own cards; neither is an unplanned session.
+    for (const s of this.sessions.filter((x) => x.date === today && x.kind !== "tally" && x.kind !== "daily")) {
       if (s.routine && slots.some((r) => sameLink(r, s.routine))) continue;
       const row = card.createDiv({ cls: "brewin-fitness-today-slot is-extra" });
       const info = row.createDiv({ cls: "brewin-fitness-today-info" });
       info.createDiv({ cls: "brewin-fitness-today-routine", text: s.routine ?? "Ad-hoc" });
       info.createDiv({ cls: "brewin-fitness-today-flag", text: s.status === "complete" ? "extra · done" : "extra · " + this.progressText(s) });
       row.createEl("button", { text: "Open" }).addEventListener("click", () => this.plugin.openSession(s.path));
+    }
+  }
+
+  /**
+   * The daily workout, outside the plan: one button, the streak and this week's days, then each
+   * ladder with where it stands. Once a step has been cleared two sessions running, its row offers
+   * the next one; nothing moves until you say so.
+   */
+  private renderDaily(root: HTMLElement, today: string): void {
+    const { settings } = this.plugin;
+    const routine = this.plugin.dailyRoutine();
+    const card = root.createDiv({ cls: "brewin-fitness-today brewin-fitness-daily" });
+    const head = card.createDiv({ cls: "brewin-fitness-today-head" });
+    head.createDiv({ cls: "brewin-fitness-daily-title", text: "Daily" });
+    const pick = head.createEl("button", { cls: "brewin-fitness-plan-btn" });
+    pick.createSpan({ text: routine ? routine.name : "Choose a routine" });
+    setIcon(pick.createSpan(), "chevrons-up-down");
+    pick.setAttr("aria-label", "Change the daily workout");
+    pick.addEventListener("click", (e) => this.plugin.chooseDaily(e));
+    if (!routine) {
+      card.createDiv({ cls: "brewin-fitness-hint", text: "A workout done every day outside the plan: a foundation the plan builds on. Pick a routine above." });
+      return;
+    }
+
+    const week = dailyWeek(this.sessions, today, settings.dailyDays, settings.firstDayOfWeek);
+    const streak = dailyStreak(this.sessions, today, settings.dailyDays);
+    const todays = week.find((d) => d.isToday);
+    const session = todays?.sessionPath ? this.sessions.find((s) => s.path === todays.sessionPath) ?? null : null;
+
+    const row = card.createDiv({ cls: "brewin-fitness-today-slot" + (session?.status === "complete" ? " is-done" : "") });
+    const info = row.createDiv({ cls: "brewin-fitness-today-info" });
+    const line = info.createDiv({ cls: "brewin-fitness-daily-streak" });
+    line.createSpan({ cls: "brewin-fitness-daily-streak-num", text: streak.current ? `🔥 ${streak.current} ${streak.current === 1 ? "day" : "days"}` : "No streak yet" });
+    if (streak.best > streak.current) line.createSpan({ cls: "brewin-fitness-today-flag", text: `best ${streak.best}` });
+    const flag =
+      session?.status === "complete"
+        ? "✓ Done today"
+        : session
+          ? this.progressText(session)
+          : todays?.state === "off"
+            ? "Day off: it's optional today"
+            : "Not done yet today";
+    info.createDiv({ cls: "brewin-fitness-today-flag", text: flag });
+    const go = row.createEl("button", {
+      cls: session?.status === "complete" ? "" : "mod-cta",
+      text: session ? (session.status === "complete" ? "Open" : "Continue") : "Start",
+    });
+    go.addEventListener("click", () => void this.plugin.startDaily(today));
+
+    const strip = card.createDiv({ cls: "brewin-fitness-daily-week" });
+    for (const day of week) this.renderDailyDay(strip, day, today);
+
+    const typeOf = (name: string) => this.plugin.exercises.getByName(name)?.measurementType ?? "bodyweight-reps";
+    const ladders = routine.exercises
+      .map((slot, index) => ({ slot, index, state: ladderState(slot, routine.name, this.sessions, typeOf) }))
+      .filter((x): x is { slot: RoutineExercise; index: number; state: LadderState } => x.state != null);
+    if (ladders.length) {
+      const list = card.createDiv({ cls: "brewin-fitness-ladders" });
+      for (const l of ladders) this.renderLadder(list, routine, l.slot, l.index, l.state);
+    }
+  }
+
+  private renderDailyDay(strip: HTMLElement, day: DailyDay, today: string): void {
+    const d = parseISO(day.date)!;
+    const cell = strip.createEl("button", { cls: "brewin-fitness-daily-day" + (day.isToday ? " is-today" : "") });
+    cell.createDiv({ cls: "brewin-fitness-week-name", text: DAY_LETTERS[d.getUTCDay()] });
+    const dot = cell.createSpan({ cls: "brewin-fitness-dot" });
+    // A missed day is drawn faint, not red: it ends a streak, it isn't owed.
+    dot.addClass(day.state === "done" ? "is-done" : day.state === "missed" ? "is-skipped" : day.state === "off" ? "is-rest" : day.state === "today" ? "is-today" : "is-upcoming");
+    const words = { done: "done", missed: "not done", today: "to do today", upcoming: "to come", off: "day off" }[day.state];
+    cell.setAttr("aria-label", `${longDate(day.date)}: ${words}`);
+    if (day.date > today) {
+      cell.disabled = true;
+      return;
+    }
+    // A past day without one starts it on that day: logging one you did but forgot to record.
+    cell.addEventListener("click", () => (day.sessionPath ? this.plugin.openSession(day.sessionPath) : void this.plugin.startDaily(day.date)));
+  }
+
+  private renderLadder(list: HTMLElement, routine: Routine, slot: RoutineExercise, index: number, state: LadderState): void {
+    const row = list.createDiv({ cls: "brewin-fitness-ladder" + (state.ready ? " is-ready" : "") });
+    const main = row.createDiv({ cls: "brewin-fitness-ladder-main", attr: { role: "button", tabindex: "0" } });
+    const top = main.createDiv({ cls: "brewin-fitness-ladder-top" });
+    top.createSpan({ cls: "brewin-fitness-ladder-name", text: slot.exercise });
+    top.createSpan({ cls: "brewin-fitness-ladder-step", text: state.index >= 0 ? `${state.index + 1}/${state.rungs.length}` : `–/${state.rungs.length}` });
+    const fmt = (v: number) => (state.bar?.field === "duration" ? formatClock(v) : String(v));
+    const sub =
+      state.index < 0
+        ? "Not on its ladder: tap to pick a step"
+        : state.ready
+          ? `Ready for ${state.next}`
+          : !state.next
+            ? `Top of the ladder${state.last != null ? ` · last ${fmt(state.last)}` : ""}`
+            : state.bar
+              ? [
+                  state.last != null ? `last ${fmt(state.last)}` : "not done yet",
+                  `aim ${Math.max(1, slot.targetSets ?? 1) > 1 ? `${slot.targetSets} × ` : ""}${formatBar(state.bar)}`,
+                  `${state.streak}/${SESSIONS_TO_MOVE_UP} sessions`,
+                ].join(" · ")
+              : `next: ${state.next}`;
+    main.createDiv({ cls: "brewin-fitness-ladder-sub", text: sub });
+    main.setAttr("aria-label", `${slot.exercise}, ${sub}. Choose a step`);
+    const menu = (evt: MouseEvent | KeyboardEvent) => {
+      const m = new Menu();
+      state.rungs.forEach((rung, i) =>
+        m.addItem((item) =>
+          item
+            .setTitle(`${i + 1}. ${rung}`)
+            .setChecked(i === state.index)
+            .onClick(() => void this.plugin.setRung(routine, index, slot.exercise, rung))
+        )
+      );
+      if (evt instanceof MouseEvent) m.showAtMouseEvent(evt);
+      else {
+        const r = main.getBoundingClientRect();
+        m.showAtPosition({ x: r.left, y: r.bottom });
+      }
+    };
+    main.addEventListener("click", menu);
+    main.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        menu(e);
+      }
+    });
+    if (state.ready && state.next) {
+      const next = state.next;
+      const up = row.createEl("button", { cls: "mod-cta brewin-fitness-ladder-up", text: "Move up" });
+      up.setAttr("aria-label", `Move ${slot.exercise} up to ${next}`);
+      up.addEventListener("click", async () => {
+        up.disabled = true;
+        await this.plugin.setRung(routine, index, slot.exercise, next);
+      });
     }
   }
 

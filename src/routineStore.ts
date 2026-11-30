@@ -39,7 +39,14 @@ export class RoutineStore {
       lines.push(`  - exercise: "${o.exercise}"`);
       for (const k of Object.keys(o)) {
         if (k === "exercise") continue;
-        lines.push(`    ${k}: ${formatScalar(o[k])}`);
+        const v = o[k];
+        if (Array.isArray(v)) {
+          lines.push(`    ${k}:`);
+          // Always quoted: a bare [[link]] in a YAML list reads as a nested list.
+          for (const x of v) lines.push(`      - "${String(x).replace(/"/g, '\\"')}"`);
+        } else {
+          lines.push(`    ${k}: ${formatScalar(v)}`);
+        }
       }
     }
     if (!exercises.length) lines[lines.length - 1] = "exercises: []";

@@ -23,6 +23,8 @@ import { TallyStore } from "./tallyStore";
 import { TallyModal } from "./tallyModal";
 import { formatTally, tallyAmount, tallyDay } from "./tally";
 import { fitnessRange, FitnessRange } from "./rangeSummary";
+import { applyRung } from "./ladder";
+import { Routine } from "./types";
 
 export default class BrewinFitnessPlugin extends Plugin {
   settings!: BrewinFitnessSettings;
@@ -54,6 +56,7 @@ export default class BrewinFitnessPlugin extends Plugin {
         plan: this.plans.getActivePlan(),
         sessions: this.sessions.getSessions(),
         activities: this.activities.getActivities(),
+        daily: { routine: this.dailyRoutine()?.name ?? null, days: this.settings.dailyDays },
       }),
   };
 
@@ -82,6 +85,7 @@ export default class BrewinFitnessPlugin extends Plugin {
     this.addCommand({ id: "brewin-fitness-library", name: "Open library (edit exercises, routines, plans)", callback: () => this.activateLibrary() });
     this.addCommand({ id: "brewin-fitness-start-session", name: "Start a session", callback: () => this.startSessionFlow() });
     this.addCommand({ id: "brewin-fitness-start-today", name: "Start today's scheduled session", callback: () => this.startScheduledToday() });
+    this.addCommand({ id: "brewin-fitness-start-daily", name: "Start today's daily workout", callback: () => void this.startDaily(todayISO()) });
     // Quick log for the mobile toolbar: one tap opens it, one tap per exercise.
     this.addCommand({ id: "brewin-fitness-tally", name: "Quick tally…", icon: "plus-circle", callback: () => new TallyModal(this.app, this).open() });
     this.syncTallyCommands();
@@ -134,6 +138,11 @@ export default class BrewinFitnessPlugin extends Plugin {
     // editing any note — or a sync landing — rebuilt the dashboard and threw you back to its top.
     const onVaultChange = (file: TAbstractFile, oldPath?: string) => {
       if (file.path === this.backlog.notePath) return;
+      // The daily routine is held by path, so follow it when its note is renamed or moved.
+      if (oldPath && oldPath === this.settings.dailyRoutinePath) {
+        this.settings.dailyRoutinePath = file.path;
+        void this.saveSettings();
+      }
       this.tallies?.noteChanged(file.path);
       if (!this.isOurs(file.path) && !(oldPath && this.isOurs(oldPath))) return;
       this.queueRefresh();
@@ -285,6 +294,77 @@ export default class BrewinFitnessPlugin extends Plugin {
     const plan = this.plans.getActivePlan();
     const file = await this.sessions.startSession(routine, dateISO, plan?.name ?? null);
     this.openSession(file.path);
+  }
+
+  // ── The daily workout ────────────────────────────────────────────────────
+
+  /** The routine done every day outside the plan, or null when none is chosen (or it was deleted). */
+  dailyRoutine(): Routine | null {
+    const path = this.settings.dailyRoutinePath;
+    return path ? this.routines.getByPath(path) : null;
+  }
+
+  /** Open the day's daily session, starting it if it isn't there yet. */
+  async startDaily(dateISO: string): Promise<void> {
+    const routine = this.dailyRoutine();
+    if (!routine) {
+      new Notice("Choose a daily workout first: Fitness settings → Daily workout, or the dashboard's Daily card.");
+      return;
+    }
+    const existing = this.sessions.getAllForDate(dateISO).find((s) => s.kind === "daily") ?? null;
+    if (existing) {
+      this.openSession(existing.path);
+      return;
+    }
+    const file = await this.sessions.startSession(routine, dateISO, null);
+    this.openSession(file.path);
+  }
+
+  /** Choose the daily routine from the dashboard, as the plan is chosen. */
+  chooseDaily(evt: MouseEvent): void {
+    const menu = new Menu();
+    const current = this.settings.dailyRoutinePath;
+    for (const r of this.routines.getRoutines()) {
+      menu.addItem((i) =>
+        i
+          .setTitle(r.name)
+          .setChecked(r.path === current)
+          .onClick(async () => {
+            this.settings.dailyRoutinePath = r.path;
+            await this.saveSettings();
+            this.queueRefresh();
+            new Notice(`Daily workout: ${r.name}`);
+          })
+      );
+    }
+    if (current) {
+      menu.addSeparator();
+      menu.addItem((i) =>
+        i.setTitle("No daily workout").setIcon("x").onClick(async () => {
+          this.settings.dailyRoutinePath = "";
+          await this.saveSettings();
+          this.queueRefresh();
+        })
+      );
+    }
+    menu.showAtMouseEvent(evt);
+  }
+
+  /**
+   * Move one slot of a routine to another step of its ladder. Done on the note's own frontmatter,
+   * and only if the slot is still on `from`, so a double tap can't skip a step.
+   */
+  async setRung(routine: Routine, index: number, from: string, to: string): Promise<boolean> {
+    const file = this.app.vault.getAbstractFileByPath(routine.path);
+    if (!(file instanceof TFile)) return false;
+    let moved = false;
+    await this.app.fileManager.processFrontMatter(file, (fm: Record<string, unknown>) => {
+      moved = applyRung(fm, index, from, to);
+      if (moved) fm.modified = todayISO();
+    });
+    if (moved) new Notice(`${routine.name}: ${from} → ${to}`);
+    this.queueRefresh();
+    return moved;
   }
 
   async startScheduledToday(): Promise<void> {

@@ -1,4 +1,4 @@
-import { App, TFile } from "obsidian";
+import { App, TFile, normalizePath } from "obsidian";
 import { ensureFolder, fileByPath } from "./storeUtils";
 import { newDayNote } from "./dayTemplate";
 
@@ -14,7 +14,7 @@ export async function upsertDayMetrics(
   metrics: Record<string, number | string>,
   templatePath = "",
 ): Promise<void> {
-  const path = `${folder}/${dateISO}.md`;
+  const path = normalizePath(`${folder}/${dateISO}.md`);
   let file = fileByPath(app, path);
   if (!(file instanceof TFile)) {
     await ensureFolder(app, folder);

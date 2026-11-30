@@ -1261,3 +1261,261 @@ body.is-phone .brewin-fitness-recent-row {
 
 /* A routine's first session: nothing to beat yet, said plainly rather than left blank. */
 .brewin-fitness-ex-last.brewin-fitness-ex-first { color: var(--text-faint); font-style: italic; }
+
+/* ── The daily workout ─────────────────────────────────────────────────────────
+   Its own card under Today: the streak, this week's days, and each ladder. A missed day is a faint
+   ring, not the red one the plan's strip uses: it ends a streak, it isn't owed. */
+.brewin-fitness-daily-title {
+  font-size: 1.15em;
+  font-weight: 700;
+}
+.brewin-fitness-daily-streak {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.brewin-fitness-daily-streak-num {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.brewin-fitness-daily-week {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+  padding: 6px 0 4px;
+  border-top: 1px solid var(--background-modifier-border);
+}
+.brewin-fitness-daily-week .brewin-fitness-daily-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  height: auto;
+  min-height: 40px;
+  padding: 4px 0 6px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  box-shadow: none;
+}
+.brewin-fitness-daily-week .brewin-fitness-daily-day.is-today {
+  border-color: var(--interactive-accent);
+}
+.brewin-fitness-daily-week .brewin-fitness-daily-day:disabled {
+  opacity: 1;
+  cursor: default;
+}
+.brewin-fitness-dot.is-skipped {
+  border: 2px solid var(--text-faint);
+  opacity: 0.6;
+}
+.brewin-fitness-ladders {
+  border-top: 1px solid var(--background-modifier-border);
+  padding-top: 4px;
+}
+.brewin-fitness-ladder {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.brewin-fitness-ladder-main {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 4px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.brewin-fitness-ladder-main:hover {
+  background: var(--background-modifier-hover);
+}
+.brewin-fitness-ladder-main:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: -2px;
+}
+.brewin-fitness-ladder-top {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.brewin-fitness-ladder-name {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.brewin-fitness-ladder-step {
+  flex: 0 0 auto;
+  padding: 0 7px;
+  border-radius: 9px;
+  font-size: var(--font-ui-smaller);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+  border: 1px solid var(--background-modifier-border);
+}
+.brewin-fitness-ladder-sub {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+}
+.brewin-fitness-ladder.is-ready .brewin-fitness-ladder-sub {
+  color: var(--text-accent);
+  font-weight: 600;
+}
+.brewin-fitness-ladder .brewin-fitness-ladder-up {
+  flex: 0 0 auto;
+  min-height: 36px;
+}
+
+/* In the session logger: the step you're on and what moves you on, under the target. */
+.brewin-fitness-ex-ladder {
+  padding: 0 12px;
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+  margin: 0 0 4px;
+}
+.brewin-fitness-ex-ladder.is-ready {
+  color: var(--text-accent);
+  font-weight: 600;
+}
+
+/* The routine dialog's Ladder button, and the ladder editor. */
+.brewin-fitness-row .brewin-fitness-ladder-btn {
+  align-self: flex-end;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0 auto;
+  font-size: var(--font-ui-smaller);
+  border-radius: 999px;
+  background: transparent;
+  box-shadow: none;
+  border: 1px dashed var(--background-modifier-border);
+  color: var(--text-muted);
+}
+.brewin-fitness-row .brewin-fitness-ladder-btn.is-on {
+  border-style: solid;
+  border-color: var(--interactive-accent);
+  color: var(--text-normal);
+}
+.brewin-fitness-ladder-btn svg,
+.brewin-fitness-ladder-add svg {
+  width: 14px;
+  height: 14px;
+}
+.brewin-fitness-ladder-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 10px 0;
+}
+.brewin-fitness-ladder-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 4px 2px 2px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+}
+.brewin-fitness-ladder-item.is-current {
+  border-color: var(--interactive-accent);
+  background: color-mix(in srgb, var(--interactive-accent) 10%, transparent);
+}
+.brewin-fitness-ladder-item .brewin-fitness-ladder-pick {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: auto;
+  min-height: 36px;
+  padding: 4px 8px;
+  background: transparent;
+  box-shadow: none;
+  text-align: left;
+  color: var(--text-normal);
+}
+.brewin-fitness-ladder-num {
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  min-width: 1.2em;
+}
+.brewin-fitness-ladder-rung {
+  flex: 1;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.brewin-fitness-ladder-now {
+  padding: 0 7px;
+  border-radius: 9px;
+  font-size: var(--font-ui-smaller);
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+}
+.brewin-fitness-ladder-modal .brewin-fitness-ladder-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Settings: the days the daily workout is due, as pill toggles. */
+.brewin-fitness-day-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  justify-content: flex-end;
+}
+/* Obsidian makes every button in a setting's control full width (a 0-4-1 selector); this beats it. */
+.setting-item .setting-item-control .brewin-fitness-day-chips .brewin-fitness-day-chip:not(.clickable-icon) {
+  width: auto;
+  margin: 0;
+}
+.brewin-fitness-day-chips .brewin-fitness-day-chip {
+  height: auto;
+  padding: 3px 10px;
+  border-radius: 14px;
+  border: 1px solid var(--background-modifier-border);
+  background: var(--background-primary);
+  box-shadow: none;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+.brewin-fitness-day-chips .brewin-fitness-day-chip.is-on {
+  background: color-mix(in srgb, var(--interactive-accent) 22%, var(--background-primary));
+  border-color: var(--interactive-accent);
+  color: var(--text-normal);
+}
+
+body.is-phone .brewin-fitness-daily-week .brewin-fitness-daily-day,
+body.is-phone .brewin-fitness-ladder-main,
+body.is-phone .brewin-fitness-ladder .brewin-fitness-ladder-up,
+body.is-phone .brewin-fitness-row .brewin-fitness-ladder-btn,
+body.is-phone .brewin-fitness-ladder-item .brewin-fitness-ladder-pick,
+body.is-phone .brewin-fitness-ladder-modal .brewin-fitness-ladder-add,
+body.is-phone .brewin-fitness-day-chips .brewin-fitness-day-chip {
+  min-height: 44px;
+}
+body.is-phone .brewin-fitness-day-chips {
+  justify-content: flex-start;
+}
+body.is-phone .brewin-fitness-ladder-item .brewin-fitness-ladder-ctrl {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+/* The routine dialog on a phone: the exercise and its ↑ ↓ ✕ on one line, the fields (and the Ladder
+   button) across the full width below. Side by side, the controls ran off the edge. */
+body.is-phone .brewin-fitness-row {
+  flex-wrap: wrap;
+}
+body.is-phone .brewin-fitness-row .brewin-fitness-row-ex {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: none;
+}
+body.is-phone .brewin-fitness-row .brewin-fitness-row-ctrl {
+  order: 1;
+}
+body.is-phone .brewin-fitness-row .brewin-fitness-row-fields {
+  order: 2;
+  flex: 1 1 100%;
+}

@@ -15,6 +15,23 @@ every set you actually logged — as notes, with the charts drawn from them.
   waking hours shows which hours are done. Any catalogue exercise can be tallied (reps, seconds or km).
   A day's tally is one session note of `kind: tally` with each set timestamped; it never counts as a
   planned session, a "last time" or a record, and charts on its own as *Daily tally*.
+- **A daily workout outside the plan** — a foundation done every day, with the plan on top for new
+  skills. Choose any routine as the daily one (Settings → *Daily workout*, or the dashboard's Daily
+  card) and the days it's due. It gets its own card: start or continue today's, the streak, and this
+  week's days. Its sessions are `kind: daily`: they chart, set records and are "last time" for their
+  own routine, but never fill a plan slot. A missed day ends the streak and nothing more: it isn't
+  counted against the plan or sent to the backlog. The review notes get it as *days done of days due*.
+- **Ladders.** Any routine slot can carry a `ladder:` of variations, easiest first (Push-up → Diamond
+  → Archer). Clear the top of the rep range, or the hold time, on every target set two sessions
+  running and the Daily card offers the next step; nothing moves until you accept. Tap a ladder on
+  the card to put the slot on any step, up or down. The session logger shows the step and what
+  unlocks the next. Ladders are edited in the routine dialog (*Add a ladder*) or in the note:
+  ```yaml
+  - exercise: "[[Diamond Push-up]]"
+    target_sets: 2
+    target_reps: "8-15"
+    ladder: ["[[Push-up]]", "[[Diamond Push-up]]", "[[Archer Push-up]]"]
+  ```
 - **Progression charts** drawn as inline SVG from the logged sets — no chart library, no network, and
   they render the same on mobile.
 - **A library view** for editing exercises, routines and plans without hand-writing frontmatter, with
@@ -45,18 +62,20 @@ Old sessions are moved to an archive folder by a command rather than deleted.
 
 Four views — dashboard, library, progression, and the session logger — on the `dumbbell`,
 `plus-circle`, `library` and `line-chart` ribbon icons. Commands: open each view, *Start a session*,
-*Start today's scheduled session*, *Quick tally…* and one *Tally <exercise>* per pinned exercise, new exercise / routine / plan / activity, *Log wellness*, and
+*Start today's scheduled session*, *Start today's daily workout*, *Quick tally…* and one *Tally <exercise>* per pinned exercise, new exercise / routine / plan / activity, *Log wellness*, and
 *Archive old sessions*.
 
 Settings cover the five folders, the active plan, weight and distance units, the first day of the
 week, how many weeks the charts cover, the muscle-group / equipment / exercise-type vocabularies,
-the day-notes folder, the shared backlog folder, and the tally's waking hours.
+the day-notes folder, the shared backlog folder, the daily workout and its days, and the tally's
+waking hours.
 
 ## Installing
 
-Not in the community directory. Install from this repository with
-[BRAT](https://github.com/TfTHacker/obsidian42-brat), or copy `main.js`, `manifest.json` and
-`styles.css` into `<vault>/.obsidian/plugins/brewin-fitness/` and enable it.
+In Obsidian, open *Settings → Community plugins → Browse* and search for **Brewin Fitness**. Until it
+is listed there, install it from this repository with [BRAT](https://github.com/TfTHacker/obsidian42-brat),
+or copy `main.js`, `manifest.json` and `styles.css` from the latest release into
+`<vault>/.obsidian/plugins/brewin-fitness/` and enable it.
 
 ## Building
 
@@ -72,8 +91,8 @@ modules with no Obsidian imports; the stores, views and modals are not unit-test
 
 ## Caveats
 
-Written for one vault, so the default folders match its layout; they are settings. The Garmin side
-expects notes written by an external script — this plugin does not talk to Garmin itself. No support
+Every folder is a setting; the defaults live under `Fitness/`. Garmin activities and wellness
+figures are read from notes written by an external script — this plugin does not talk to Garmin itself. No support
 is promised.
 
 MIT licensed.

@@ -5,7 +5,7 @@
 import { coerceISO } from "./dates";
 import { parseWikiLink, toWikiLink } from "./links";
 import { ensureTag } from "./exercise";
-import { LoggedSet, Routine, Session, SessionStatus, SessionVitals } from "./types";
+import { LoggedSet, Routine, Session, SessionKind, SessionStatus, SessionVitals } from "./types";
 
 export const SESSION_TAG = "brewin-session";
 
@@ -51,12 +51,17 @@ function vitalsFrom(raw: unknown): SessionVitals {
   };
 }
 
+function kindOf(v: unknown): SessionKind {
+  const k = String(v ?? "").toLowerCase();
+  return k === "tally" || k === "daily" ? k : "workout";
+}
+
 export function sessionFromFrontmatter(fm: Record<string, unknown>, path: string, basename: string): Session {
   const list = Array.isArray(fm.sets) ? fm.sets : [];
   const sets = list.map(setFromObject).filter((s): s is LoggedSet => s != null);
   return {
     path,
-    kind: String(fm.kind ?? "").toLowerCase() === "tally" ? "tally" : "workout",
+    kind: kindOf(fm.kind),
     date: coerceISO(fm.date) ?? basename.slice(0, 10),
     routine: parseWikiLink(fm.routine),
     plan: parseWikiLink(fm.plan),
@@ -96,7 +101,7 @@ export function vitalsToObject(v: SessionVitals): Record<string, unknown> {
 
 export function applySessionToFrontmatter(fm: Record<string, unknown>, session: Session): void {
   ensureTag(fm, SESSION_TAG);
-  if (session.kind === "tally") fm.kind = "tally";
+  if (session.kind === "tally" || session.kind === "daily") fm.kind = session.kind;
   fm.date = session.date;
   if (session.routine) fm.routine = toWikiLink(session.routine);
   if (session.plan) fm.plan = toWikiLink(session.plan);

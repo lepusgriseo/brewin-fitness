@@ -1,6 +1,6 @@
 {
   "name": "brewin-fitness",
-  "version": "1.7.0",
+  "version": "1.9.0",
   "description": "First-party personal fitness tracker for Obsidian",
   "main": "main.js",
   "type": "module",
@@ -9,7 +9,11 @@
     "build": "tsc -noEmit -skipLibCheck && node esbuild.config.mjs production",
     "test": "node --import tsx --test tests/*.test.ts"
   },
-  "keywords": ["obsidian", "fitness", "workout"],
+  "keywords": [
+    "obsidian",
+    "fitness",
+    "workout"
+  ],
   "author": "lepusalbus",
   "license": "MIT",
   "devDependencies": {

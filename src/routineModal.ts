@@ -2,6 +2,7 @@ import { App, Modal, Notice, setIcon } from "obsidian";
 import { ExercisePicker } from "./exercisePicker";
 import type BrewinFitnessPlugin from "./main";
 import { ExerciseModal } from "./exerciseModal";
+import { LadderModal } from "./ladderModal";
 import { MeasurementType, Routine, RoutineExercise } from "./types";
 
 function blankRow(exercise = ""): RoutineExercise {
@@ -127,6 +128,15 @@ export class RoutineModal extends Modal {
       textField("Note", row.targetReps, (s) => (row.targetReps = s), "40–60 min brisk");
     }
     numField("Rest (s)", row.targetRest, (n) => (row.targetRest = n), "5");
+
+    // A ladder of harder variations for this slot; the button says how many steps it has. It sits
+    // with the fields, which wrap, so on a phone it takes a line of its own rather than pushing
+    // the row's ↑ ↓ ✕ off the edge.
+    const steps = row.ladder?.length ?? 0;
+    const ladder = fields.createEl("button", { cls: "brewin-fitness-ladder-btn" + (steps ? " is-on" : "") });
+    setIcon(ladder.createSpan(), "trending-up");
+    ladder.createSpan({ text: steps ? `Ladder · ${steps} steps` : "Add a ladder" });
+    ladder.addEventListener("click", () => new LadderModal(this.app, this.plugin, row, () => this.renderRows()).open());
 
     const ctrl = el.createDiv({ cls: "brewin-fitness-row-ctrl" });
     const move = (delta: number) => {

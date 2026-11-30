@@ -38,7 +38,15 @@ function exerciseEntry(raw: unknown): RoutineExercise | null {
     targetTempo: str(o.target_tempo),
     targetDuration: num(o.target_duration),
     targetDistance: num(o.target_distance),
+    ...ladderOf(o.ladder),
   };
+}
+
+/** `ladder:` as a list of links; left off the entry entirely when there is none. */
+function ladderOf(raw: unknown): { ladder?: string[] } {
+  if (!Array.isArray(raw)) return {};
+  const rungs = raw.map(parseWikiLink).filter((n): n is string => !!n);
+  return rungs.length ? { ladder: rungs } : {};
 }
 
 function blank(name: string): RoutineExercise {
@@ -79,6 +87,7 @@ export function routineExerciseToObject(re: RoutineExercise): Record<string, unk
   if (re.targetTempo != null) o.target_tempo = re.targetTempo;
   if (re.targetDuration != null) o.target_duration = re.targetDuration;
   if (re.targetDistance != null) o.target_distance = re.targetDistance;
+  if (re.ladder?.length) o.ladder = re.ladder.map(toWikiLink);
   return o;
 }
 

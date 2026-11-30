@@ -1,5 +1,7 @@
 import { App, PluginSettingTab, Setting } from "obsidian";
 import type BrewinFitnessPlugin from "./main";
+import { WEEKDAYS, WEEKDAY_LABELS } from "./schedule";
+import { Weekday } from "./types";
 
 export interface BrewinFitnessSettings {
   plansFolder: string;
@@ -49,6 +51,15 @@ export interface BrewinFitnessSettings {
    */
   dashboardInSidebar: boolean;
 
+  // ── Daily workout ──────────────────────────────────────────────────────────
+  /**
+   * Path of the routine done every day outside the plan (a calisthenics foundation), or "" for
+   * none. Like `activePlanPath`, a setting rather than frontmatter: it is a choice, not a record.
+   */
+  dailyRoutinePath: string;
+  /** The weekdays it is due. Empty reads as every day. Replace the array; never push to it. */
+  dailyDays: Weekday[];
+
   // ── Tally ──────────────────────────────────────────────────────────────────
   /** Exercises with a tally button on the dashboard — e.g. push-ups and squats every hour. */
   tallyExercises: string[];
@@ -58,15 +69,15 @@ export interface BrewinFitnessSettings {
 }
 
 export const DEFAULT_SETTINGS: BrewinFitnessSettings = {
-  plansFolder: "00_Systems/Fitness/Plans",
-  routinesFolder: "00_Systems/Fitness/Routines",
-  exercisesFolder: "00_Systems/Fitness/Exercises",
-  sessionsFolder: "00_Systems/Fitness/Sessions",
-  sessionsArchiveFolder: "00_Systems/Fitness/Sessions/Archived",
-  activitiesFolder: "00_Systems/Fitness/Activities",
-  dayNotesFolder: "00_Systems/Calendar/Periodic/Days",
-  dayNoteTemplate: "_Template/Periodic/Day Template.md",
-  hubNote: "Brewin Fitness",
+  plansFolder: "Fitness/Plans",
+  routinesFolder: "Fitness/Routines",
+  exercisesFolder: "Fitness/Exercises",
+  sessionsFolder: "Fitness/Sessions",
+  sessionsArchiveFolder: "Fitness/Sessions/Archived",
+  activitiesFolder: "Fitness/Activities",
+  dayNotesFolder: "Daily notes",
+  dayNoteTemplate: "",
+  hubNote: "Fitness",
   activePlanPath: "",
   weightUnit: "kg",
   distanceUnit: "km",
@@ -89,7 +100,7 @@ export const DEFAULT_SETTINGS: BrewinFitnessSettings = {
   ],
   equipment: ["Barbell", "Dumbbell", "Machine", "Cable", "Bodyweight", "Kettlebell", "Band", "Cardio Machine"],
   exerciseTypes: ["Strength", "Calisthenics", "Cardio", "Mobility", "Warmup"],
-  accountabilityFolder: "00_Systems/Accountability",
+  accountabilityFolder: "Accountability",
   backlogWindowDays: 7,
   restTimer: true,
   defaultRestSec: 90,
@@ -98,6 +109,8 @@ export const DEFAULT_SETTINGS: BrewinFitnessSettings = {
   keepScreenOn: true,
   weightStep: 2.5,
   dashboardInSidebar: false,
+  dailyRoutinePath: "",
+  dailyDays: ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"],
   tallyExercises: ["Push-up", "Squat"],
   // Reveille is 06:00 and lights-out 22:00 in the calendar, so those are the waking hours.
   tallyDayStart: "06:00",
@@ -115,7 +128,6 @@ export class BrewinFitnessSettingTab extends PluginSettingTab {
   display(): void {
     const { containerEl } = this;
     containerEl.empty();
-    containerEl.createEl("h2", { text: "Brewin Fitness" });
 
     const folder = (name: string, desc: string, key: keyof BrewinFitnessSettings) =>
       new Setting(containerEl)
@@ -205,7 +217,7 @@ export class BrewinFitnessSettingTab extends PluginSettingTab {
           })
         );
 
-    containerEl.createEl("h3", { text: "Logging" });
+    new Setting(containerEl).setName("Logging").setHeading();
     const toggle = (name: string, desc: string, key: "restTimer" | "restSound" | "restVibrate" | "keepScreenOn" | "dashboardInSidebar") =>
       new Setting(containerEl)
         .setName(name)
@@ -237,7 +249,44 @@ export class BrewinFitnessSettingTab extends PluginSettingTab {
     number("Weight step", "How much one press of the weight stepper adds or removes.", "weightStep", 0.25, 25);
     toggle("Dashboard in the right sidebar (desktop)", "Phones always open it in the main area.", "dashboardInSidebar");
 
-    containerEl.createEl("h3", { text: "Tally" });
+    new Setting(containerEl).setName("Daily workout").setHeading();
+    containerEl.createEl("p", {
+      cls: "setting-item-description",
+      text: "A routine done every day outside the plan: a foundation the plan builds on. It has its own card on the dashboard and keeps a streak. A missed day is never a debt: it doesn't count against the plan or go to the backlog.",
+    });
+    new Setting(containerEl)
+      .setName("Routine")
+      .setDesc("Any routine from the library. Its slots can carry a ladder of harder variations.")
+      .addDropdown((d) => {
+        d.addOption("", "None");
+        for (const r of this.plugin.routines.getRoutines()) d.addOption(r.path, r.name);
+        d.setValue(this.plugin.settings.dailyRoutinePath).onChange(async (v) => {
+          this.plugin.settings.dailyRoutinePath = v;
+          await this.plugin.saveSettings();
+          this.plugin.refreshViews();
+        });
+      });
+    const days = new Setting(containerEl).setName("Days").setDesc("The days it's due. A day off neither counts toward the streak nor breaks it.");
+    const chips = days.controlEl.createDiv({ cls: "brewin-fitness-day-chips" });
+    for (const day of WEEKDAYS) {
+      const on = () => this.plugin.settings.dailyDays.includes(day);
+      const b = chips.createEl("button", { cls: "brewin-fitness-day-chip", text: WEEKDAY_LABELS[day].slice(0, 3) });
+      const paint = () => {
+        b.toggleClass("is-on", on());
+        b.setAttr("aria-pressed", String(on()));
+      };
+      paint();
+      b.addEventListener("click", async () => {
+        const next = on() ? this.plugin.settings.dailyDays.filter((d) => d !== day) : [...this.plugin.settings.dailyDays, day];
+        // A new array every time: loadSettings is a shallow assign, so the default list is shared.
+        this.plugin.settings.dailyDays = WEEKDAYS.filter((d) => next.includes(d));
+        paint();
+        await this.plugin.saveSettings();
+        this.plugin.refreshViews();
+      });
+    }
+
+    new Setting(containerEl).setName("Tally").setHeading();
     containerEl.createEl("p", {
       cls: "setting-item-description",
       text: "Small sets through the day — ten push-ups every waking hour, say. Pin exercises from the dashboard's Tally card; the hour strip covers your waking hours.",
@@ -255,12 +304,12 @@ export class BrewinFitnessSettingTab extends PluginSettingTab {
     clock("Day starts", "tallyDayStart");
     clock("Day ends", "tallyDayEnd");
 
-    containerEl.createEl("h3", { text: "Catalog vocabularies" });
+    new Setting(containerEl).setName("Catalog vocabularies").setHeading();
     list("Muscle groups", "Offered in the exercise editor.", "muscleGroups");
     list("Equipment", "Offered in the exercise editor.", "equipment");
     list("Exercise types", "Offered in the exercise editor.", "exerciseTypes");
 
-    containerEl.createEl("h3", { text: "Cross-plugin backlog" });
+    new Setting(containerEl).setName("Cross-plugin backlog").setHeading();
     containerEl.createEl("p", {
       cls: "setting-item-description",
       text:

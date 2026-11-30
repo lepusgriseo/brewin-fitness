@@ -92,8 +92,14 @@ export interface Adherence {
  */
 export function sessionCounts(s: Session): boolean {
   // A tally is work, but not a session the plan asked for: ten push-ups on the hour must never
-  // tick off a missed evening workout in adherence or in the shared backlog.
-  if (s.kind === "tally") return false;
+  // tick off a missed evening workout in adherence or in the shared backlog. The daily workout
+  // sits outside the plan for the same reason: it never fills a slot, and is counted on its own.
+  if (s.kind === "tally" || s.kind === "daily") return false;
+  return isLogged(s);
+}
+
+/** Finished, or holding at least one result: a session opened and abandoned empty is not training. */
+export function isLogged(s: Session): boolean {
   return s.status === "complete" || s.sets.some(hasResult);
 }
 

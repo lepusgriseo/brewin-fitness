@@ -1,3 +1,4 @@
+import { ladderLine, LadderState, ladderState } from "./ladder";
 import { ItemView, Menu, Notice, setIcon, TAbstractFile, ViewStateResult, WorkspaceLeaf } from "obsidian";
 import type BrewinFitnessPlugin from "./main";
 import { blankSet } from "./session";
@@ -51,6 +52,8 @@ interface ExCtx {
   equipment: string;
   /** A benchmark exercise — never loaded, so it gets no "Add load". */
   isTest: boolean;
+  /** Where this slot stands on its ladder of variations, when it has one. */
+  ladder: LadderState | null;
 }
 
 /**
@@ -206,6 +209,8 @@ export class SessionView extends ItemView {
     }
     this.history = this.plugin.sessions.getSessions();
     const routine = session.routine ? this.plugin.routines.getByName(session.routine) : null;
+    // The copy in memory is newer than the cache's: a step cleared a moment ago counts already.
+    const withToday = [...this.history.filter((s) => s.path !== session.path), session];
 
     this.drawHeader(root, session);
 
@@ -230,6 +235,7 @@ export class SessionView extends ItemView {
         prevSets: bench.lastSets,
         equipment: this.plugin.exercises.getByName(name)?.equipment ?? "",
         isTest: (this.plugin.exercises.getByName(name)?.exerciseType ?? "").toLowerCase() === "test",
+        ladder: target && session.routine ? ladderState(target, session.routine, withToday, (n) => this.measurementOf(n)) : null,
       };
       this.ctxByName.set(name, ctx);
       this.drawExercise(root, ctx);
@@ -328,6 +334,7 @@ export class SessionView extends ItemView {
 
     const target = this.describeTarget(ctx.target);
     if (target) card.createDiv({ cls: "brewin-fitness-ex-target", text: target });
+    if (ctx.ladder) card.createDiv({ cls: "brewin-fitness-ex-ladder" + (ctx.ladder.ready ? " is-ready" : ""), text: ladderLine(ctx.ladder, ctx.target?.targetSets ?? null) });
     this.drawBenchmark(card, ctx);
 
     const showMore = this.moreShown.has(ctx.name) || showSecondaryByDefault(ctx.indices.map((i) => s.sets[i]), ctx.prevSets, ctx.type, ctx.equipment);

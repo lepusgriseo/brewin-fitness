@@ -8,7 +8,8 @@ import { Activity } from "./activity";
 import { shiftISO } from "./dates";
 import { hasResult } from "./logging";
 import { Adherence, personalRecords, planAdherence, PRKind, sessionVolume } from "./stats";
-import { Plan, Session } from "./types";
+import { dailyRange, DailyRange } from "./daily";
+import { Plan, Session, Weekday } from "./types";
 
 export interface FitnessRange {
   from: string;
@@ -19,7 +20,9 @@ export interface FitnessRange {
    * that are over (today is not missed yet). Null with no active plan.
    */
   plan: { path: string; name: string; from: string; to: string; adherence: Adherence } | null;
-  /** Workouts in the range (tallies are under `tally`), by date. */
+  /** The daily workout outside the plan: days done of days due. Null when there is none. */
+  daily: DailyRange | null;
+  /** Workouts in the range, by date. Tallies are under `tally`, the daily workout under `daily`. */
   sessions: { path: string; date: string; routine: string | null; complete: boolean; sets: number; setsDone: number; volume: number }[];
   /** Tally totals per exercise: reps, seconds or km, whichever the exercise is measured in. */
   tally: { exercise: string; field: "reps" | "duration" | "distance"; amount: number; sets: number; days: number }[];
@@ -38,6 +41,8 @@ export function fitnessRange(o: {
   plan: Plan | null;
   sessions: Session[];
   activities: Activity[];
+  /** The daily workout's routine name and days; absent means none is set. */
+  daily?: { routine: string | null; days: Weekday[] };
 }): FitnessRange {
   const inRange = (d: string) => d >= o.from && d <= o.to;
   const workouts = o.sessions.filter((s) => s.kind !== "tally");
@@ -58,7 +63,7 @@ export function fitnessRange(o: {
   }
 
   const sessions = workouts
-    .filter((s) => inRange(s.date))
+    .filter((s) => s.kind !== "daily" && inRange(s.date))
     .sort((a, b) => a.date.localeCompare(b.date) || a.path.localeCompare(b.path))
     .map((s) => ({
       path: s.path,
@@ -114,5 +119,6 @@ export function fitnessRange(o: {
   }
   records.sort((a, b) => a.date.localeCompare(b.date) || a.exercise.localeCompare(b.exercise));
 
-  return { from: o.from, to: o.to, plan, sessions, tally, activities, records };
+  const daily = dailyRange(o.sessions, o.from, o.to, o.today, o.daily?.days ?? [], o.daily?.routine ?? null);
+  return { from: o.from, to: o.to, plan, daily, sessions, tally, activities, records };
 }

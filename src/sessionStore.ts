@@ -62,11 +62,15 @@ export class SessionStore {
     const lastCourse = (exercise: string) =>
       lastPerf(history, exercise, dateISO).find((s) => (s.distance ?? 0) > 0 && s.time != null)?.distance ?? null;
     const sets = routine ? seedSets(routine, lastCourse) : [];
+    // The daily workout is outside the plan, however it was started: from its card, the session
+    // picker or the library.
+    const daily = !!routine && !!this.settings.dailyRoutinePath && routine.path === this.settings.dailyRoutinePath;
     const session: Session = {
       path,
+      kind: daily ? "daily" : "workout",
       date: dateISO,
       routine: routine ? routine.name : null,
-      plan: planName,
+      plan: daily ? null : planName,
       status: "active",
       sets,
       vitals: emptyVitals(),
@@ -79,7 +83,9 @@ export class SessionStore {
   }
 
   private buildFrontmatter(s: Session): string {
-    const lines = ["---", `up: "[[${this.settings.hubNote}]]"`, "tags:", `  - ${SESSION_TAG}`, `date: ${s.date}`];
+    const lines = ["---", `up: "[[${this.settings.hubNote}]]"`, "tags:", `  - ${SESSION_TAG}`];
+    if (s.kind === "daily") lines.push("kind: daily");
+    lines.push(`date: ${s.date}`);
     if (s.routine) lines.push(`routine: "[[${s.routine}]]"`);
     if (s.plan) lines.push(`plan: "[[${s.plan}]]"`);
     lines.push(`status: ${s.status}`);
