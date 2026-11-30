@@ -70,6 +70,11 @@ week, how many weeks the charts cover, the muscle-group / equipment / exercise-t
 the day-notes folder, the shared backlog folder, the daily workout and its days, and the tally's
 waking hours.
 
+## Vault access
+
+Fitness reads only its own folders (plans, routines, exercises, sessions, activities, the day notes
+and the shared backlog folder), by walking them; it never lists the rest of the vault.
+
 ## Installing
 
 In Obsidian, open *Settings → Community plugins → Browse* and search for **Brewin Fitness**. Until it

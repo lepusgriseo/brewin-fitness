@@ -1,4 +1,5 @@
-import { App, PluginSettingTab, Setting } from "obsidian";
+import { App, PluginSettingTab, Setting, SettingDefinitionItem } from "obsidian";
+import { Defs, grouped, heading, note, settingRow } from "./settingDefs";
 import type BrewinFitnessPlugin from "./main";
 import { WEEKDAYS, WEEKDAY_LABELS } from "./schedule";
 import { Weekday } from "./types";
@@ -125,20 +126,16 @@ export class BrewinFitnessSettingTab extends PluginSettingTab {
     this.plugin = plugin;
   }
 
-  display(): void {
-    const { containerEl } = this;
-    containerEl.empty();
+  getSettingDefinitions(): SettingDefinitionItem[] {
+    const defs: Defs = [];
 
     const folder = (name: string, desc: string, key: keyof BrewinFitnessSettings) =>
-      new Setting(containerEl)
-        .setName(name)
-        .setDesc(desc)
-        .addText((t) =>
+      defs.push(settingRow(name, desc, (s) => s.addText((t) =>
           t.setValue(String(this.plugin.settings[key])).onChange(async (v) => {
             (this.plugin.settings[key] as unknown as string) = v.trim();
             await this.plugin.saveSettings();
           })
-        );
+        )));
 
     folder("Plans folder", "Where plan notes are created.", "plansFolder");
     folder("Routines folder", "Where routine (workout-day) notes live.", "routinesFolder");
@@ -150,9 +147,7 @@ export class BrewinFitnessSettingTab extends PluginSettingTab {
     folder("Day note template", "A day note 'Log today's wellness' has to create is made from this note (blank: a bare note).", "dayNoteTemplate");
     folder("Hub note", "Note linked as 'up' in generated notes.", "hubNote");
 
-    new Setting(containerEl)
-      .setName("Weight unit")
-      .addDropdown((d) =>
+    defs.push(settingRow("Weight unit", undefined, (s) => s.addDropdown((d) =>
         d
           .addOption("kg", "kg")
           .addOption("lb", "lb")
@@ -162,11 +157,9 @@ export class BrewinFitnessSettingTab extends PluginSettingTab {
             await this.plugin.saveSettings();
             this.plugin.refreshViews();
           })
-      );
+      )));
 
-    new Setting(containerEl)
-      .setName("Distance unit")
-      .addDropdown((d) =>
+    defs.push(settingRow("Distance unit", undefined, (s) => s.addDropdown((d) =>
         d
           .addOption("km", "km")
           .addOption("mi", "mi")
@@ -176,11 +169,9 @@ export class BrewinFitnessSettingTab extends PluginSettingTab {
             await this.plugin.saveSettings();
             this.plugin.refreshViews();
           })
-      );
+      )));
 
-    new Setting(containerEl)
-      .setName("First day of week")
-      .addDropdown((d) =>
+    defs.push(settingRow("First day of week", undefined, (s) => s.addDropdown((d) =>
         d
           .addOption("1", "Monday")
           .addOption("0", "Sunday")
@@ -190,24 +181,18 @@ export class BrewinFitnessSettingTab extends PluginSettingTab {
             await this.plugin.saveSettings();
             this.plugin.refreshViews();
           })
-      );
+      )));
 
-    new Setting(containerEl)
-      .setName("Chart history (weeks)")
-      .setDesc("How far back progression charts look by default.")
-      .addText((t) =>
+    defs.push(settingRow("Chart history (weeks)", "How far back progression charts look by default.", (s) => s.addText((t) =>
         t.setValue(String(this.plugin.settings.chartWeeks)).onChange(async (v) => {
           this.plugin.settings.chartWeeks = Math.max(4, Number(v) || 26);
           await this.plugin.saveSettings();
           this.plugin.refreshViews();
         })
-      );
+      )));
 
     const list = (name: string, desc: string, key: "muscleGroups" | "equipment" | "exerciseTypes") =>
-      new Setting(containerEl)
-        .setName(name)
-        .setDesc(desc)
-        .addTextArea((t) =>
+      defs.push(settingRow(name, desc, (s) => s.addTextArea((t) =>
           t.setValue(this.plugin.settings[key].join(", ")).onChange(async (v) => {
             this.plugin.settings[key] = v
               .split(",")
@@ -215,24 +200,18 @@ export class BrewinFitnessSettingTab extends PluginSettingTab {
               .filter(Boolean);
             await this.plugin.saveSettings();
           })
-        );
+        )));
 
-    new Setting(containerEl).setName("Logging").setHeading();
+    defs.push(heading("Logging"));
     const toggle = (name: string, desc: string, key: "restTimer" | "restSound" | "restVibrate" | "keepScreenOn" | "dashboardInSidebar") =>
-      new Setting(containerEl)
-        .setName(name)
-        .setDesc(desc)
-        .addToggle((t) =>
+      defs.push(settingRow(name, desc, (s) => s.addToggle((t) =>
           t.setValue(this.plugin.settings[key]).onChange(async (v) => {
             this.plugin.settings[key] = v;
             await this.plugin.saveSettings();
           })
-        );
+        )));
     const number = (name: string, desc: string, key: "defaultRestSec" | "weightStep", min: number, max: number) =>
-      new Setting(containerEl)
-        .setName(name)
-        .setDesc(desc)
-        .addText((t) =>
+      defs.push(settingRow(name, desc, (s) => s.addText((t) =>
           t.setValue(String(this.plugin.settings[key])).onChange(async (v) => {
             const n = Number(v);
             if (Number.isFinite(n) && n >= min && n <= max) {
@@ -240,7 +219,7 @@ export class BrewinFitnessSettingTab extends PluginSettingTab {
               await this.plugin.saveSettings();
             }
           })
-        );
+        )));
     toggle("Rest timer", "Start a countdown when you tick a set. Uses the routine's rest for that exercise.", "restTimer");
     number("Default rest (seconds)", "Used when a routine does not say how long to rest.", "defaultRestSec", 10, 900);
     toggle("Rest timer sound", "Three short beeps when the rest is over.", "restSound");
@@ -249,15 +228,9 @@ export class BrewinFitnessSettingTab extends PluginSettingTab {
     number("Weight step", "How much one press of the weight stepper adds or removes.", "weightStep", 0.25, 25);
     toggle("Dashboard in the right sidebar (desktop)", "Phones always open it in the main area.", "dashboardInSidebar");
 
-    new Setting(containerEl).setName("Daily workout").setHeading();
-    containerEl.createEl("p", {
-      cls: "setting-item-description",
-      text: "A routine done every day outside the plan: a foundation the plan builds on. It has its own card on the dashboard and keeps a streak. A missed day is never a debt: it doesn't count against the plan or go to the backlog.",
-    });
-    new Setting(containerEl)
-      .setName("Routine")
-      .setDesc("Any routine from the library. Its slots can carry a ladder of harder variations.")
-      .addDropdown((d) => {
+    defs.push(heading("Daily workout"));
+    defs.push(note("A routine done every day outside the plan: a foundation the plan builds on. It has its own card on the dashboard and keeps a streak. A missed day is never a debt: it doesn't count against the plan or go to the backlog."));
+    defs.push(settingRow("Routine", "Any routine from the library. Its slots can carry a ladder of harder variations.", (s) => s.addDropdown((d) => {
         d.addOption("", "None");
         for (const r of this.plugin.routines.getRoutines()) d.addOption(r.path, r.name);
         d.setValue(this.plugin.settings.dailyRoutinePath).onChange(async (v) => {
@@ -265,34 +238,34 @@ export class BrewinFitnessSettingTab extends PluginSettingTab {
           await this.plugin.saveSettings();
           this.plugin.refreshViews();
         });
-      });
-    const days = new Setting(containerEl).setName("Days").setDesc("The days it's due. A day off neither counts toward the streak nor breaks it.");
-    const chips = days.controlEl.createDiv({ cls: "brewin-fitness-day-chips" });
-    for (const day of WEEKDAYS) {
-      const on = () => this.plugin.settings.dailyDays.includes(day);
-      const b = chips.createEl("button", { cls: "brewin-fitness-day-chip", text: WEEKDAY_LABELS[day].slice(0, 3) });
-      const paint = () => {
-        b.toggleClass("is-on", on());
-        b.setAttr("aria-pressed", String(on()));
-      };
-      paint();
-      b.addEventListener("click", async () => {
-        const next = on() ? this.plugin.settings.dailyDays.filter((d) => d !== day) : [...this.plugin.settings.dailyDays, day];
-        // A new array every time: loadSettings is a shallow assign, so the default list is shared.
-        this.plugin.settings.dailyDays = WEEKDAYS.filter((d) => next.includes(d));
+      })));
+    defs.push(
+      settingRow("Days", "The days it's due. A day off neither counts toward the streak nor breaks it.", (set) => {
+      const chips = set.controlEl.createDiv({ cls: "brewin-fitness-day-chips" });
+      for (const day of WEEKDAYS) {
+        const on = () => this.plugin.settings.dailyDays.includes(day);
+        const b = chips.createEl("button", { cls: "brewin-fitness-day-chip", text: WEEKDAY_LABELS[day].slice(0, 3) });
+        const paint = () => {
+          b.toggleClass("is-on", on());
+          b.setAttr("aria-pressed", String(on()));
+        };
         paint();
-        await this.plugin.saveSettings();
-        this.plugin.refreshViews();
-      });
-    }
+        b.addEventListener("click", async () => {
+          const next = on() ? this.plugin.settings.dailyDays.filter((d) => d !== day) : [...this.plugin.settings.dailyDays, day];
+          // A new array every time: loadSettings is a shallow assign, so the default list is shared.
+          this.plugin.settings.dailyDays = WEEKDAYS.filter((d) => next.includes(d));
+          paint();
+          await this.plugin.saveSettings();
+          this.plugin.refreshViews();
+        });
+      }
+      })
+    );
 
-    new Setting(containerEl).setName("Tally").setHeading();
-    containerEl.createEl("p", {
-      cls: "setting-item-description",
-      text: "Small sets through the day — ten push-ups every waking hour, say. Pin exercises from the dashboard's Tally card; the hour strip covers your waking hours.",
-    });
+    defs.push(heading("Tally"));
+    defs.push(note("Small sets through the day — ten push-ups every waking hour, say. Pin exercises from the dashboard's Tally card; the hour strip covers your waking hours."));
     const clock = (name: string, key: "tallyDayStart" | "tallyDayEnd") =>
-      new Setting(containerEl).setName(name).addText((t) =>
+      defs.push(settingRow(name, undefined, (s) => s.addText((t) =>
         t.setPlaceholder("HH:MM").setValue(this.plugin.settings[key]).onChange(async (v) => {
           if (/^\d{1,2}:\d{2}$/.test(v.trim())) {
             this.plugin.settings[key] = v.trim().padStart(5, "0");
@@ -300,32 +273,26 @@ export class BrewinFitnessSettingTab extends PluginSettingTab {
             this.plugin.refreshViews();
           }
         })
-      );
+      )));
     clock("Day starts", "tallyDayStart");
     clock("Day ends", "tallyDayEnd");
 
-    new Setting(containerEl).setName("Catalog vocabularies").setHeading();
+    defs.push(heading("Catalog vocabularies"));
     list("Muscle groups", "Offered in the exercise editor.", "muscleGroups");
     list("Equipment", "Offered in the exercise editor.", "equipment");
     list("Exercise types", "Offered in the exercise editor.", "exerciseTypes");
 
-    new Setting(containerEl).setName("Cross-plugin backlog").setHeading();
-    containerEl.createEl("p", {
-      cls: "setting-item-description",
-      text:
-        "Writes a small note reporting missed sessions over a trailing window, so Brewin " +
-        "Planner's digest and Brewin Habits' reward gate can read it.",
-    });
+    defs.push(heading("Cross-plugin backlog"));
+    defs.push(note("Writes a small note reporting missed sessions over a trailing window, so Brewin " +
+        "Planner's digest and Brewin Habits' reward gate can read it."));
     folder("Accountability folder", "Where the shared backlog notes live.", "accountabilityFolder");
-    new Setting(containerEl)
-      .setName("Backlog window (days)")
-      .setDesc("How many trailing days count toward the missed-sessions backlog signal.")
-      .addText((t) =>
+    defs.push(settingRow("Backlog window (days)", "How many trailing days count toward the missed-sessions backlog signal.", (s) => s.addText((t) =>
         t.setValue(String(this.plugin.settings.backlogWindowDays)).onChange(async (v) => {
           const n = Number(v);
           this.plugin.settings.backlogWindowDays = Number.isFinite(n) && n >= 1 && n <= 90 ? Math.round(n) : 7;
           await this.plugin.saveSettings();
         })
-      );
+      )));
+    return grouped(defs);
   }
 }

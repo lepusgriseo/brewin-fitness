@@ -2,6 +2,7 @@
 // uniquePath / tag scanning in one place instead of duplicated per store.
 
 import { App, CachedMetadata, normalizePath, TFile, TFolder } from "obsidian";
+import { notesIn } from "./notesIn";
 
 export async function ensureFolder(app: App, path: string): Promise<void> {
   const norm = normalizePath(path);
@@ -27,9 +28,7 @@ export function uniquePath(app: App, folder: string, title: string, fallback = "
 
 /** All markdown files under a folder (or the folder note itself). */
 export function filesInFolder(app: App, folder: string): TFile[] {
-  return app.vault
-    .getMarkdownFiles()
-    .filter((f) => f.path.startsWith(folder + "/") || f.path === folder + ".md");
+  return notesIn(app, folder, true);
 }
 
 /** Collected tag list (frontmatter + inline), with leading # stripped. */
