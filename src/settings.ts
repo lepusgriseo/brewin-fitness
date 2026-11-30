@@ -68,6 +68,18 @@ export interface BrewinFitnessSettings {
   /** Waking hours, for the hour strip: a set can fall in [start, end). */
   tallyDayStart: string;
   tallyDayEnd: string;
+  /** Show the Tally card on the dashboard (and a command per pinned exercise). The pins are kept when off. */
+  tallyCard: boolean;
+
+  // ── Cool-down ──────────────────────────────────────────────────────────────
+  /** Offer a guided cool-down of stretches when a workout is finished. */
+  cooldownOffer: boolean;
+  /** Roughly how long a cool-down lasts. */
+  cooldownMinutes: number;
+  /** Hold for a stretch whose note gives no `hold_seconds`. */
+  stretchHoldSec: number;
+  /** Speak the cues (stretch names, sides) as well as chiming. */
+  cooldownVoice: boolean;
 }
 
 export const DEFAULT_SETTINGS: BrewinFitnessSettings = {
@@ -101,7 +113,7 @@ export const DEFAULT_SETTINGS: BrewinFitnessSettings = {
     "Cardio",
   ],
   equipment: ["Barbell", "Dumbbell", "Machine", "Cable", "Bodyweight", "Kettlebell", "Band", "Cardio Machine"],
-  exerciseTypes: ["Strength", "Calisthenics", "Cardio", "Mobility", "Warmup"],
+  exerciseTypes: ["Strength", "Calisthenics", "Cardio", "Mobility", "Warmup", "Stretch"],
   accountabilityFolder: "Accountability",
   backlogWindowDays: 7,
   restTimer: true,
@@ -117,6 +129,11 @@ export const DEFAULT_SETTINGS: BrewinFitnessSettings = {
   // Reveille is 06:00 and lights-out 22:00 in the calendar, so those are the waking hours.
   tallyDayStart: "06:00",
   tallyDayEnd: "22:00",
+  tallyCard: true,
+  cooldownOffer: true,
+  cooldownMinutes: 5,
+  stretchHoldSec: 30,
+  cooldownVoice: true,
 };
 
 export class BrewinFitnessSettingTab extends PluginSettingTab {
@@ -277,6 +294,42 @@ export class BrewinFitnessSettingTab extends PluginSettingTab {
       )));
     clock("Day starts", "tallyDayStart");
     clock("Day ends", "tallyDayEnd");
+    defs.push(settingRow("Show the Tally card", "Off hides the card and the per-exercise tally commands. Your pinned exercises and past tallies are kept.", (s) => s.addToggle((t) =>
+      t.setValue(this.plugin.settings.tallyCard).onChange(async (v) => {
+        this.plugin.settings.tallyCard = v;
+        await this.plugin.saveSettings();
+        this.plugin.syncTallyCommands();
+        this.plugin.refreshViews();
+      })
+    )));
+
+    defs.push(heading("Cool-down"));
+    defs.push(note("When you finish a workout, a few minutes of stretches for the muscles it worked: a countdown for each hold, a chime and a short gap to change sides, then on to the next by itself. Stretches are exercises of type Stretch; each can say how long it is held and whether each side is held in turn. Sound, vibration and keeping the screen on follow the rest-timer settings above."));
+    defs.push(settingRow("Offer a cool-down when I finish", "A card at the top of a finished session. It can always be started from the dashboard.", (s) => s.addToggle((t) =>
+      t.setValue(this.plugin.settings.cooldownOffer).onChange(async (v) => {
+        this.plugin.settings.cooldownOffer = v;
+        await this.plugin.saveSettings();
+      })
+    )));
+    const whole = (name: string, desc: string, key: "cooldownMinutes" | "stretchHoldSec", min: number, max: number) =>
+      defs.push(settingRow(name, desc, (s) => s.addText((t) => {
+        t.inputEl.inputMode = "numeric";
+        t.setValue(String(this.plugin.settings[key])).onChange(async (v) => {
+          const n = Math.round(Number(v));
+          if (Number.isFinite(n) && n >= min && n <= max) {
+            this.plugin.settings[key] = n;
+            await this.plugin.saveSettings();
+          }
+        });
+      })));
+    whole("Length (minutes)", "Roughly how long a cool-down lasts, from 2 to 20.", "cooldownMinutes", 2, 20);
+    whole("Hold (seconds)", "For a stretch whose note gives no hold of its own. Per side, from 10 to 120.", "stretchHoldSec", 10, 120);
+    defs.push(settingRow("Speak the cues", "Say each stretch and side out loud, so the phone can stay on the floor.", (s) => s.addToggle((t) =>
+      t.setValue(this.plugin.settings.cooldownVoice).onChange(async (v) => {
+        this.plugin.settings.cooldownVoice = v;
+        await this.plugin.saveSettings();
+      })
+    )));
 
     defs.push(heading("Catalog vocabularies"));
     list("Muscle groups", "Offered in the exercise editor.", "muscleGroups");

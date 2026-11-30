@@ -1,5 +1,6 @@
 import { App, Modal, Notice, Setting } from "obsidian";
 import { ExerciseStore } from "./exerciseStore";
+import { isStretch } from "./exercise";
 import { BrewinFitnessSettings } from "./settings";
 import { Exercise, MeasurementType } from "./types";
 import { runAsync } from "./runAsync";
@@ -20,6 +21,10 @@ export class ExerciseModal extends Modal {
   private equipment: string;
   private mechanics: Exercise["mechanics"];
   private exerciseType: string;
+  private perSide: boolean;
+  private holdSec: number | null;
+  /** The stretch-only rows (each side, hold), redrawn when the type changes. */
+  private stretchEl: HTMLElement | null = null;
 
   constructor(
     app: App,
@@ -36,6 +41,8 @@ export class ExerciseModal extends Modal {
     this.equipment = existing?.equipment ?? settings.equipment[0] ?? "";
     this.mechanics = existing?.mechanics ?? "compound";
     this.exerciseType = existing?.exerciseType ?? settings.exerciseTypes[0] ?? "";
+    this.perSide = existing?.perSide ?? false;
+    this.holdSec = existing?.holdSec ?? null;
   }
 
   onOpen(): void {
@@ -87,12 +94,40 @@ export class ExerciseModal extends Modal {
         d.addOption(e, e);
       });
       if (this.exerciseType && !this.settings.exerciseTypes.includes(this.exerciseType)) d.addOption(this.exerciseType, this.exerciseType);
-      d.setValue(this.exerciseType).onChange((v) => (this.exerciseType = v));
+      d.setValue(this.exerciseType).onChange((v) => {
+        this.exerciseType = v;
+        this.drawStretch();
+      });
     });
+
+    this.stretchEl = contentEl.createDiv();
+    this.drawStretch();
 
     const btns = contentEl.createDiv({ cls: "brewin-fitness-buttons" });
     btns.createEl("button", { text: "Cancel" }).addEventListener("click", () => this.close());
     btns.createEl("button", { text: this.existing ? "Save" : "Create", cls: "mod-cta" }).addEventListener("click", () => runAsync(async () => this.save()));
+  }
+
+  /** A stretch says how long it is held and whether each side is held in turn; nothing else does. */
+  private drawStretch(): void {
+    const el = this.stretchEl;
+    if (!el) return;
+    el.empty();
+    if (!isStretch({ exerciseType: this.exerciseType })) return;
+    new Setting(el)
+      .setName("Each side")
+      .setDesc("Held on the left, then the right, in a cool-down.")
+      .addToggle((t) => t.setValue(this.perSide).onChange((v) => (this.perSide = v)));
+    new Setting(el)
+      .setName("Hold (seconds)")
+      .setDesc(`Per side. Blank: the cool-down's default hold (${this.settings.stretchHoldSec} s).`)
+      .addText((t) => {
+        t.inputEl.inputMode = "numeric";
+        t.setValue(this.holdSec != null ? String(this.holdSec) : "").onChange((v) => {
+          const n = Number(v.trim());
+          this.holdSec = v.trim() && Number.isFinite(n) && n > 0 ? Math.round(n) : null;
+        });
+      });
   }
 
   private async save(): Promise<void> {
@@ -102,6 +137,10 @@ export class ExerciseModal extends Modal {
       return;
     }
     const secondaryMuscles = this.secondary.split(",").map((s) => s.trim()).filter(Boolean);
+    // Only a stretch keeps these; changing the type away from Stretch clears them.
+    const stretch = isStretch({ exerciseType: this.exerciseType });
+    const perSide = stretch && this.perSide;
+    const holdSec = stretch ? this.holdSec : null;
     if (this.existing) {
       let path = this.existing.path;
       if (name !== this.existing.name) path = await this.store.renameExercise(path, name);
@@ -115,6 +154,8 @@ export class ExerciseModal extends Modal {
         equipment: this.equipment,
         mechanics: this.mechanics,
         exerciseType: this.exerciseType,
+        perSide,
+        holdSec,
       });
     } else {
       await this.store.createExercise({
@@ -125,6 +166,8 @@ export class ExerciseModal extends Modal {
         equipment: this.equipment,
         mechanics: this.mechanics,
         exerciseType: this.exerciseType,
+        perSide,
+        holdSec,
       });
     }
     new Notice(`Exercise saved: ${name}`);

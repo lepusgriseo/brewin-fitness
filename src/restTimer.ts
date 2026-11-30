@@ -97,6 +97,26 @@ export class Feedback {
     }
   }
 
+  /** One short tone: a hold begins. Lower and quieter than the chime, so the two are told apart. */
+  beep(freq = 520, seconds = 0.16): void {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    try {
+      const at = ctx.currentTime + 0.02;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.0001, at);
+      gain.gain.exponentialRampToValueAtTime(0.22, at + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, at + seconds);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(at);
+      osc.stop(at + seconds + 0.02);
+    } catch {
+      /* audio is a nicety */
+    }
+  }
+
   vibrate(pattern: number | number[]): void {
     try {
       navigator.vibrate?.(pattern);
@@ -108,6 +128,32 @@ export class Feedback {
   dispose(): void {
     void this.ctx?.close().catch(() => undefined);
     this.ctx = null;
+  }
+}
+
+/**
+ * The cool-down's spoken cues, so the phone can lie on the floor. iOS speaks only once speech has
+ * started inside a tap, so the first words are said from the Start button. Silent where the
+ * platform has no speech, and never a reason for anything else to fail.
+ */
+export class Voice {
+  say(text: string): void {
+    try {
+      const synth = window.speechSynthesis;
+      if (!synth || typeof SpeechSynthesisUtterance === "undefined") return;
+      synth.cancel();
+      synth.speak(new SpeechSynthesisUtterance(text));
+    } catch {
+      /* no speech here */
+    }
+  }
+
+  stop(): void {
+    try {
+      window.speechSynthesis?.cancel();
+    } catch {
+      /* no speech here */
+    }
   }
 }
 

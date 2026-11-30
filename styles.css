@@ -742,6 +742,138 @@ body.theme-dark .brewin-fitness-bar.is-go .brewin-fitness-bar-time {
   color: var(--text-muted);
 }
 
+/* ── Cool-down ─────────────────────────────────────────────────────────────── */
+/* The offer sits at the top of a finished session; the player takes the whole view while it runs,
+   with the countdown big enough to read from the floor. */
+.brewin-fitness-cooldown {
+  margin: 0 0 12px;
+}
+.brewin-fitness-cooldown-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 1.1em;
+  font-weight: 700;
+}
+.brewin-fitness-cooldown-icon {
+  display: inline-flex;
+  color: var(--text-accent);
+}
+.brewin-fitness-cooldown-list {
+  margin: 6px 0 4px;
+}
+.brewin-fitness-cooldown-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  border-top: 1px solid var(--background-modifier-border);
+}
+.brewin-fitness-cooldown-name {
+  font-weight: 600;
+}
+.brewin-fitness-cooldown-drop {
+  min-width: 40px;
+  min-height: 40px;
+  justify-content: center;
+}
+.brewin-fitness-cooldown-btns {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  padding-top: 8px;
+}
+.brewin-fitness-cooldown-btns button {
+  min-height: 44px;
+  min-width: 112px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.brewin-fitness-cooldown-done {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 0 2px 12px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+.brewin-fitness-cooldown-week .brewin-fitness-today-slot button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.brewin-fitness-session.is-cooling {
+  display: flex;
+  flex-direction: column;
+}
+.brewin-fitness-player {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 6px;
+  padding: 28px 8px 24px;
+  justify-content: center;
+}
+.brewin-fitness-player-count {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  letter-spacing: 0.02em;
+}
+.brewin-fitness-player-name {
+  font-size: 1.6em;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.brewin-fitness-player-what {
+  color: var(--text-muted);
+  font-size: 1.05em;
+}
+.brewin-fitness-player.is-holding .brewin-fitness-player-what {
+  color: var(--text-accent);
+  font-weight: 600;
+}
+.brewin-fitness-player-time {
+  font-size: 5.5em;
+  font-weight: 700;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+  margin: 8px 0 4px;
+}
+.brewin-fitness-player.is-paused .brewin-fitness-player-time {
+  color: var(--text-faint);
+}
+.brewin-fitness-player-track {
+  width: min(320px, 90%);
+  height: 6px;
+  border-radius: 3px;
+  background: var(--background-modifier-border);
+  overflow: hidden;
+}
+.brewin-fitness-player-fill {
+  height: 100%;
+  background: var(--interactive-accent);
+  transition: width 0.25s linear;
+}
+.brewin-fitness-player-then {
+  margin-top: 14px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+.brewin-fitness-player-bar {
+  justify-content: space-between;
+}
+.brewin-fitness-player-bar button {
+  flex: 1;
+  justify-content: center;
+  min-height: 48px;
+}
+
 /* ── Modals ────────────────────────────────────────────────────────────────── */
 .brewin-fitness-title {
   width: 100%;

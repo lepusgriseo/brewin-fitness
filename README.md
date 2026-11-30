@@ -14,7 +14,27 @@ every set you actually logged — as notes, with the charts drawn from them.
   from the dashboard, a quick-log window, or a per-exercise command on the phone's toolbar; a strip of
   waking hours shows which hours are done. Any catalogue exercise can be tallied (reps, seconds or km).
   A day's tally is one session note of `kind: tally` with each set timestamped; it never counts as a
-  planned session, a "last time" or a record, and charts on its own as *Daily tally*.
+  planned session, a "last time" or a record, and charts on its own as *Daily tally*. The card can be
+  switched off (Settings → *Show the Tally card*); the pinned exercises are kept.
+- **A guided cool-down after a workout.** Finish a session and a card offers a few minutes of
+  stretches for the muscles it worked: each exercise's main muscle counts twice and its others once,
+  and stretches are picked best first, each one moving the next pick on to somewhere else, until the
+  time runs out (Settings → *Cool-down*, 5 minutes to start). Leave any out, then Start and put the
+  phone down: a big countdown for each hold, a tone when a hold begins, a chime and a spoken cue to
+  change sides or move on, with Back, Pause, Skip and End at the bottom. It runs on the wall clock, so
+  a phone that sleeps comes back in the right place; a hold cut short logs only what was held. The
+  holds go into the session's own note, and never chart, set a record or count toward the plan:
+  ```yaml
+  cooldown:
+    - exercise: "[[Standing Quad Stretch]]"
+      left: 45
+      right: 45
+    - exercise: "[[Child's Pose]]"
+      seconds: 30
+  ```
+  A stretch is any exercise of type `Stretch`. Two properties shape it, both set in the exercise
+  dialog as well: `per_side: true` holds it on the left, then the right; `hold_seconds: 45` is its
+  hold (per side), else the setting's default.
 - **A daily workout outside the plan** — a foundation done every day, with the plan on top for new
   skills. Choose any routine as the daily one (Settings → *Daily workout*, or the dashboard's Daily
   card) and the days it's due. It gets its own card: start or continue today's, the streak, and this
@@ -46,8 +66,9 @@ every set you actually logged — as notes, with the charts drawn from them.
   you something in Brewin Habits' reward economy.
 - **Numbers for review notes.** A read-only `api.range("YYYY-MM-DD", "YYYY-MM-DD")`, called from
   dataviewjs, returns how much of the active plan was logged over those days (counted only from when
-  the plan began, and only days that are over), the workouts, tally totals, activities by type, and any
-  personal record that beat an earlier best. The vault's weekly and monthly reviews use it.
+  the plan began, and only days that are over), the workouts, tally totals, activities by type, any
+  personal record that beat an earlier best, and how many finished workouts a cool-down followed. The
+  vault's weekly and monthly reviews use it.
 
 ## The notes it reads
 
@@ -62,13 +83,13 @@ Old sessions are moved to an archive folder by a command rather than deleted.
 
 Four views — dashboard, library, progression, and the session logger — on the `dumbbell`,
 `plus-circle`, `library` and `line-chart` ribbon icons. Commands: open each view, *Start a session*,
-*Start today's scheduled session*, *Start today's daily workout*, *Quick tally…* and one *Tally <exercise>* per pinned exercise, new exercise / routine / plan / activity, *Log wellness*, and
+*Start today's scheduled session*, *Start today's daily workout*, *Cool down after today's workout*, *Quick tally…* and one *Tally <exercise>* per pinned exercise, new exercise / routine / plan / activity, *Log wellness*, and
 *Archive old sessions*.
 
 Settings cover the five folders, the active plan, weight and distance units, the first day of the
 week, how many weeks the charts cover, the muscle-group / equipment / exercise-type vocabularies,
-the day-notes folder, the shared backlog folder, the daily workout and its days, and the tally's
-waking hours.
+the day-notes folder, the shared backlog folder, the daily workout and its days, the tally's
+waking hours and card, and the cool-down (offered or not, its length, the default hold, spoken cues).
 
 ## Vault access
 

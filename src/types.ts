@@ -39,6 +39,10 @@ export interface Exercise {
   equipment: string;
   mechanics: Mechanics | null;
   exerciseType: string;
+  /** A stretch held on each side in turn: left, then right. From `per_side`; false when absent. */
+  perSide: boolean;
+  /** How long a stretch is held (per side), from `hold_seconds`. Null: the setting's default. */
+  holdSec: number | null;
   created: string | null;
   modified: string | null;
 }
@@ -134,6 +138,17 @@ export interface SessionVitals {
  */
 export type SessionKind = "workout" | "tally" | "daily";
 
+/**
+ * One stretch held in a cool-down: `seconds` for a stretch held once, `left` and `right` for one
+ * held on each side. A side that was skipped is null. Not a set: it never charts or sets a record.
+ */
+export interface CooldownEntry {
+  exercise: string; // wikilink basename
+  seconds: number | null;
+  left: number | null;
+  right: number | null;
+}
+
 export interface Session {
   path: string;
   /** Absent in notes written before tallies existed, which are all workouts. */
@@ -144,6 +159,8 @@ export interface Session {
   status: SessionStatus;
   sets: LoggedSet[];
   vitals: SessionVitals;
+  /** The stretches held in the cool-down after it. Absent or empty: no cool-down. */
+  cooldown?: CooldownEntry[];
   created: string | null;
   modified: string | null;
 }

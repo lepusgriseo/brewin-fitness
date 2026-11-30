@@ -118,3 +118,54 @@ test("a one-item list collapses, so editing a day down to one session leaves no 
   const p = planFromFrontmatter({ schedule: { friday: ["[[Murph]]"] } }, "p.md", "X");
   assert.equal(p.schedule.friday, "Murph");
 });
+
+test("a stretch keeps each-side and hold; other exercises gain neither key", () => {
+  const ex = exerciseFromFrontmatter({ measurement_type: "timed-hold", exercise_type: "Stretch", per_side: true, hold_seconds: 45 }, "p.md", "Standing Quad Stretch");
+  assert.equal(ex.perSide, true);
+  assert.equal(ex.holdSec, 45);
+  const out: Record<string, unknown> = {};
+  applyExerciseToFrontmatter(out, ex);
+  assert.equal(out.per_side, true);
+  assert.equal(out.hold_seconds, 45);
+
+  const plain = exerciseFromFrontmatter({ measurement_type: "bodyweight-reps", per_side: "nonsense", hold_seconds: -3 }, "q.md", "Squat");
+  assert.equal(plain.perSide, false);
+  assert.equal(plain.holdSec, null);
+  const out2: Record<string, unknown> = { per_side: true, hold_seconds: 30 };
+  applyExerciseToFrontmatter(out2, plain);
+  assert.equal("per_side" in out2, false);
+  assert.equal("hold_seconds" in out2, false);
+});
+
+test("a session's cool-down round-trips; a session without one gains no key, and a written one is never removed", () => {
+  const fm: Record<string, unknown> = {
+    date: "2026-11-30",
+    status: "complete",
+    sets: [],
+    cooldown: [
+      { exercise: "[[Standing Quad Stretch]]", left: 45, right: 44 },
+      { exercise: "[[Child's Pose]]", seconds: 30 },
+      { note: "no exercise, so not read" },
+    ],
+  };
+  const s = sessionFromFrontmatter(fm, "p.md", "2026-11-30 R");
+  assert.deepEqual(s.cooldown, [
+    { exercise: "Standing Quad Stretch", seconds: null, left: 45, right: 44 },
+    { exercise: "Child's Pose", seconds: 30, left: null, right: null },
+  ]);
+  const out: Record<string, unknown> = {};
+  applySessionToFrontmatter(out, s);
+  assert.deepEqual(out.cooldown, [
+    { exercise: "[[Standing Quad Stretch]]", left: 45, right: 44 },
+    { exercise: "[[Child's Pose]]", seconds: 30 },
+  ]);
+
+  const none = sessionFromFrontmatter({ date: "2026-11-30", sets: [] }, "q.md", "2026-11-30 R");
+  assert.equal("cooldown" in none, false);
+  const out2: Record<string, unknown> = {};
+  applySessionToFrontmatter(out2, none);
+  assert.equal("cooldown" in out2, false);
+  const kept: Record<string, unknown> = { cooldown: [{ odd: true }] };
+  applySessionToFrontmatter(kept, none);
+  assert.deepEqual(kept.cooldown, [{ odd: true }]);
+});

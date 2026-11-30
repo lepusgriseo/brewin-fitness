@@ -5,7 +5,7 @@
 import { coerceISO } from "./dates";
 import { parseWikiLink, toWikiLink } from "./links";
 import { ensureTag } from "./exercise";
-import { LoggedSet, Routine, Session, SessionKind, SessionStatus, SessionVitals } from "./types";
+import { CooldownEntry, LoggedSet, Routine, Session, SessionKind, SessionStatus, SessionVitals } from "./types";
 
 export const SESSION_TAG = "brewin-session";
 
@@ -40,6 +40,22 @@ function setFromObject(raw: unknown): LoggedSet | null {
   };
 }
 
+function cooldownEntryFrom(raw: unknown): CooldownEntry | null {
+  if (raw == null || typeof raw !== "object") return null;
+  const o = raw as Record<string, unknown>;
+  const name = parseWikiLink(o.exercise);
+  if (!name) return null;
+  return { exercise: name, seconds: num(o.seconds), left: num(o.left), right: num(o.right) };
+}
+
+export function cooldownEntryToObject(e: CooldownEntry): Record<string, unknown> {
+  const o: Record<string, unknown> = { exercise: toWikiLink(e.exercise) };
+  if (e.seconds != null) o.seconds = e.seconds;
+  if (e.left != null) o.left = e.left;
+  if (e.right != null) o.right = e.right;
+  return o;
+}
+
 function vitalsFrom(raw: unknown): SessionVitals {
   const o = (raw ?? {}) as Record<string, unknown>;
   return {
@@ -59,6 +75,7 @@ function kindOf(v: unknown): SessionKind {
 export function sessionFromFrontmatter(fm: Record<string, unknown>, path: string, basename: string): Session {
   const list = Array.isArray(fm.sets) ? fm.sets : [];
   const sets = list.map(setFromObject).filter((s): s is LoggedSet => s != null);
+  const cooldown = (Array.isArray(fm.cooldown) ? fm.cooldown : []).map(cooldownEntryFrom).filter((e): e is CooldownEntry => e != null);
   return {
     path,
     kind: kindOf(fm.kind),
@@ -68,6 +85,7 @@ export function sessionFromFrontmatter(fm: Record<string, unknown>, path: string
     status: asStatus(fm.status),
     sets,
     vitals: vitalsFrom(fm.vitals),
+    ...(cooldown.length ? { cooldown } : {}),
     created: coerceISO(fm.created),
     modified: coerceISO(fm.modified),
   };
@@ -108,6 +126,14 @@ export function applySessionToFrontmatter(fm: Record<string, unknown>, session: 
   fm.status = session.status;
   fm.sets = session.sets.map(setToObject);
   fm.vitals = vitalsToObject(session.vitals);
+  // Only a session with a cool-down gets the key, so every other note keeps its exact shape. One
+  // already in the note is never removed here: an entry this cannot read is left as it was written.
+  if (session.cooldown?.length) fm.cooldown = session.cooldown.map(cooldownEntryToObject);
+}
+
+/** Did a cool-down follow this session? */
+export function hasCooldown(session: Pick<Session, "cooldown">): boolean {
+  return (session.cooldown ?? []).some((e) => (e.seconds ?? 0) + (e.left ?? 0) + (e.right ?? 0) > 0);
 }
 
 export function blankSet(exercise: string, seed: Partial<LoggedSet> = {}): LoggedSet {

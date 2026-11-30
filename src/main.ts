@@ -18,7 +18,10 @@ import { PlanModal } from "./planModal";
 import { SessionModal } from "./sessionModal";
 import { ConfirmModal } from "./confirmModal";
 import { shiftISO, todayISO } from "./dates";
-import { Exercise } from "./types";
+import { Exercise, Session } from "./types";
+import { focusOf, musclesWorked, pickCooldown } from "./cooldown";
+import { CooldownStep } from "./guided";
+import { hasCooldown } from "./session";
 import { TallyStore } from "./tallyStore";
 import { TallyModal } from "./tallyModal";
 import { formatTally, tallyAmount, tallyDay } from "./tally";
@@ -87,6 +90,7 @@ export default class BrewinFitnessPlugin extends Plugin {
     this.addCommand({ id: "start-session", name: "Start a session", callback: () => this.startSessionFlow() });
     this.addCommand({ id: "start-today", name: "Start today's scheduled session", callback: () => this.startScheduledToday() });
     this.addCommand({ id: "start-daily", name: "Start today's daily workout", callback: () => void this.startDaily(todayISO()) });
+    this.addCommand({ id: "cool-down", name: "Cool down after today's workout", callback: () => void this.cooldownToday() });
     // Quick log for the mobile toolbar: one tap opens it, one tap per exercise.
     this.addCommand({ id: "tally", name: "Quick tally…", icon: "plus-circle", callback: () => new TallyModal(this.app, this).open() });
     this.syncTallyCommands();
@@ -225,7 +229,8 @@ export default class BrewinFitnessPlugin extends Plugin {
    */
   syncTallyCommands(): void {
     const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-    const wanted = new Map(this.settings.tallyExercises.map((name) => [`tally-${slug(name)}`, name]));
+    const pinned = this.settings.tallyCard ? this.settings.tallyExercises : [];
+    const wanted = new Map(pinned.map((name) => [`tally-${slug(name)}`, name]));
     for (const id of [...this.tallyCommandIds]) {
       if (wanted.has(id)) continue;
       if (typeof this.removeCommand === "function") this.removeCommand(id); // Obsidian 1.7.2+
@@ -295,6 +300,46 @@ export default class BrewinFitnessPlugin extends Plugin {
     const plan = this.plans.getActivePlan();
     const file = await this.sessions.startSession(routine, dateISO, plan?.name ?? null);
     void this.openSession(file.path);
+  }
+
+  // ── The cool-down ────────────────────────────────────────────────────────
+
+  /** The stretches for a cool-down after this session, and the muscles it worked most. */
+  cooldownFor(session: Session): { steps: CooldownStep[]; focus: string[] } {
+    const catalog = this.exercises.getExercises();
+    const byName = new Map(catalog.map((e) => [e.name.toLowerCase(), e]));
+    const worked = musclesWorked(session, (n) => byName.get(n.toLowerCase()) ?? null);
+    const steps = pickCooldown(worked, catalog, { minutes: this.settings.cooldownMinutes, holdSec: this.settings.stretchHoldSec });
+    return { steps, focus: focusOf(worked) };
+  }
+
+  /** Today's finished workout that has had no cool-down yet: the one finished last. */
+  cooldownCandidate(dateISO = todayISO()): Session | null {
+    const mtime = (s: Session) => {
+      const f = this.app.vault.getAbstractFileByPath(s.path);
+      return f instanceof TFile ? f.stat.mtime : 0;
+    };
+    const finished = this.sessions
+      .getAllForDate(dateISO)
+      .filter((s) => s.kind !== "tally" && s.status === "complete" && !hasCooldown(s))
+      .sort((a, b) => mtime(b) - mtime(a));
+    return finished[0] ?? null;
+  }
+
+  /** Open a finished session with its cool-down offered at the top. */
+  async cooldownAfter(path: string): Promise<void> {
+    await this.openSession(path);
+    const leaf = this.app.workspace.getLeavesOfType(FITNESS_SESSION_VIEW_TYPE).find((l) => (l.view as SessionView).getState().path === path);
+    if (leaf?.view instanceof SessionView) leaf.view.offerCooldown();
+  }
+
+  private async cooldownToday(): Promise<void> {
+    const s = this.cooldownCandidate();
+    if (!s) {
+      new Notice("Finish a workout first: a cool-down follows one finished today.");
+      return;
+    }
+    await this.cooldownAfter(s.path);
   }
 
   // ── The daily workout ────────────────────────────────────────────────────

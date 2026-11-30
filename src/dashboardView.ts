@@ -1,6 +1,9 @@
 import { ItemView, Menu, setIcon, WorkspaceLeaf } from "obsidian";
 import type BrewinFitnessPlugin from "./main";
-import { parseISO, shiftISO, todayISO } from "./dates";
+import { formatISO, parseISO, shiftISO, todayISO, weekDates } from "./dates";
+import { cooldownCount } from "./cooldown";
+import { isStretch } from "./exercise";
+import { hasCooldown } from "./session";
 import { sessionCounts, WeekDay, weekStatus } from "./stats";
 import { formatBeat, testTrend } from "./comparison";
 import { exerciseProgress } from "./logging";
@@ -53,7 +56,8 @@ export class DashboardView extends ItemView {
     this.renderToolbar(root);
     this.renderToday(root, today);
     this.renderDaily(root, today);
-    this.renderTally(root);
+    this.renderCooldown(root, today);
+    if (this.plugin.settings.tallyCard) this.renderTally(root);
     this.renderWeek(root, today);
     this.renderBenchmarks(root, today);
     this.renderRecent(root);
@@ -254,6 +258,41 @@ export class DashboardView extends ItemView {
   }
 
   /** Small sets through the day — one tap per set, with the hours that are done filled in. */
+  /**
+   * The cool-down, where the Tally card used to be: how many of this week's finished workouts had
+   * one, and a button for today's when it hasn't.
+   */
+  private renderCooldown(root: HTMLElement, today: string): void {
+    const settings = this.plugin.settings;
+    const week = weekDates(parseISO(today)!, settings.firstDayOfWeek).map(formatISO);
+    const count = cooldownCount(this.sessions, week[0], week[week.length - 1]);
+    const candidate = this.plugin.cooldownCandidate(today);
+    const hasStretches = this.plugin.exercises.getExercises().some(isStretch);
+    if (!hasStretches && !count.done && !settings.cooldownOffer) return;
+
+    root.createDiv({ cls: "brewin-fitness-section-header", text: "Cool-down · this week" });
+    const card = root.createDiv({ cls: "brewin-fitness-today brewin-fitness-cooldown-week" });
+    if (!hasStretches) {
+      card.createDiv({ cls: "brewin-fitness-hint", text: "Give exercises the type Stretch in the library, and finishing a workout offers a few minutes of stretches for the muscles it worked." });
+      return;
+    }
+    const row = card.createDiv({ cls: "brewin-fitness-today-slot" });
+    const info = row.createDiv({ cls: "brewin-fitness-today-info" });
+    info.createDiv({
+      cls: "brewin-fitness-today-routine",
+      text: count.of ? `${count.done} of ${count.of} ${count.of === 1 ? "workout" : "workouts"} cooled down` : "No workouts finished yet",
+    });
+    if (candidate) {
+      info.createDiv({ cls: "brewin-fitness-today-flag", text: `${candidate.routine ?? "Today's session"}: finished, not cooled down` });
+      const go = row.createEl("button", { cls: "mod-cta" });
+      setIcon(go.createSpan(), "wind");
+      go.createSpan({ text: "Cool down" });
+      go.addEventListener("click", () => runAsync(async () => this.plugin.cooldownAfter(candidate.path)));
+    } else if (this.sessions.some((x) => x.date === today && x.kind !== "tally" && x.status === "complete" && hasCooldown(x))) {
+      info.createDiv({ cls: "brewin-fitness-today-flag", text: "✓ Done after today's workout" });
+    }
+  }
+
   private renderTally(root: HTMLElement): void {
     root.createDiv({ cls: "brewin-fitness-section-header", text: "Tally · today" });
     renderTallyPanel(root, this.plugin, () => this.render(), { week: true });

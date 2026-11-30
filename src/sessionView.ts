@@ -21,7 +21,11 @@ import {
   stepValue,
   suggestion,
 } from "./logging";
-import { Feedback, RestClock, ScreenAwake } from "./restTimer";
+import { Feedback, RestClock, ScreenAwake, Voice } from "./restTimer";
+import { CooldownPlayer, listWords, renderCooldownOffer } from "./cooldownPanel";
+import { CooldownStep } from "./guided";
+import { hasCooldown } from "./session";
+import { todayISO } from "./dates";
 import { ExercisePicker } from "./exercisePicker";
 import { sameLink } from "./links";
 import { parseISO } from "./dates";
@@ -86,6 +90,16 @@ export class SessionView extends ItemView {
   private awake = new ScreenAwake();
   private goUntil = 0;
 
+  // The cool-down: what it would hold (chosen once, then edited), whether it was turned down, and
+  // the player while one runs.
+  private voice = new Voice();
+  private offerSteps: CooldownStep[] | null = null;
+  private offerFocus: string[] = [];
+  private offerDismissed = false;
+  /** Asked for from the dashboard or the command: shown even with the offer turned off in settings. */
+  private offerAsked = false;
+  private player: CooldownPlayer | null = null;
+
   // Live-updated elements, so typing never has to rebuild the view (which would close the keyboard).
   private deltaEls = new Map<number, HTMLElement>();
   private chipEls = new Map<string, HTMLElement>();
@@ -117,9 +131,11 @@ export class SessionView extends ItemView {
     const s = state as { path?: string };
     if (s?.path && s.path !== this.path) {
       this.flush();
+      this.stopPlayer();
       this.path = s.path;
       this.openState.clear();
       this.moreShown.clear();
+      this.resetOffer();
       this.loadSession();
     }
     await super.setState(state, result);
@@ -139,8 +155,10 @@ export class SessionView extends ItemView {
   }
 
   async onClose(): Promise<void> {
+    this.stopPlayer();
     this.flush();
     await this.awake.want(false);
+    this.voice.stop();
     this.feedback.dispose();
   }
 
@@ -197,6 +215,7 @@ export class SessionView extends ItemView {
     const scroll = root.scrollTop;
     root.empty();
     root.addClass("brewin-fitness-session");
+    root.removeClass("is-cooling");
     this.deltaEls.clear();
     this.chipEls.clear();
     this.ctxByName.clear();
@@ -208,12 +227,17 @@ export class SessionView extends ItemView {
       root.createDiv({ cls: "brewin-fitness-empty", text: "Session not found. Open one from the dashboard." });
       return;
     }
+    if (this.player) {
+      this.player.draw(root);
+      return;
+    }
     this.history = this.plugin.sessions.getSessions();
     const routine = session.routine ? this.plugin.routines.getByName(session.routine) : null;
     // The copy in memory is newer than the cache's: a step cleared a moment ago counts already.
     const withToday = [...this.history.filter((s) => s.path !== session.path), session];
 
     this.drawHeader(root, session);
+    this.drawCooldown(root, session);
 
     const groups = groupByExercise(session.sets);
     if (!groups.length) {
@@ -269,6 +293,115 @@ export class SessionView extends ItemView {
     if (s.status === "complete") sub.createSpan({ cls: "brewin-fitness-badge done", text: "finished" });
     this.progressEl = head.createDiv({ cls: "brewin-fitness-session-progress" });
     this.paintProgress();
+  }
+
+  // ── cool-down ──────────────────────────────────────────────────────────────
+
+  private resetOffer(): void {
+    this.offerSteps = null;
+    this.offerFocus = [];
+    this.offerDismissed = false;
+    this.offerAsked = false;
+  }
+
+  /** Offer the cool-down now, whatever the setting says: the dashboard's button and the command. */
+  offerCooldown(): void {
+    this.offerAsked = true;
+    this.offerDismissed = false;
+    this.draw();
+    this.contentEl.scrollTop = 0;
+  }
+
+  /**
+   * Above the exercises of a finished session: the offer, or what was held. Only today's session is
+   * offered one, so opening last week's does not ask; one already done is never offered again.
+   */
+  private drawCooldown(root: HTMLElement, s: Session): void {
+    if (hasCooldown(s)) {
+      const entries = s.cooldown ?? [];
+      const held = entries.reduce((sum, e) => sum + (e.seconds ?? 0) + (e.left ?? 0) + (e.right ?? 0), 0);
+      const line = root.createDiv({ cls: "brewin-fitness-cooldown-done" });
+      setIcon(line.createSpan({ cls: "brewin-fitness-cooldown-icon" }), "wind");
+      line.createSpan({ text: `Cooled down · ${entries.length} ${entries.length === 1 ? "stretch" : "stretches"} · ${formatClock(held)} held` });
+      return;
+    }
+    if (s.status !== "complete" || s.kind === "tally") return;
+    if (!this.offerAsked && (s.date !== todayISO() || !this.plugin.settings.cooldownOffer)) return;
+    if (this.offerSteps == null) {
+      const pick = this.plugin.cooldownFor(s);
+      this.offerSteps = pick.steps;
+      this.offerFocus = pick.focus;
+    }
+    const steps = this.offerSteps;
+    if (!steps.length) {
+      if (this.offerAsked) root.createDiv({ cls: "brewin-fitness-hint", text: "No stretches yet. Give an exercise the type Stretch in the library and it can go into a cool-down." });
+      return;
+    }
+    if (this.offerDismissed) {
+      const line = root.createDiv({ cls: "brewin-fitness-cooldown-done is-skipped" });
+      setIcon(line.createSpan({ cls: "brewin-fitness-cooldown-icon" }), "wind");
+      line.createSpan({ text: `No cool-down · ${listWords(this.offerFocus)}` });
+      const again = line.createEl("button", { cls: "brewin-fitness-ex-btn is-quiet", text: "Cool down" });
+      again.addEventListener("click", () => {
+        this.offerDismissed = false;
+        this.draw();
+      });
+      return;
+    }
+    renderCooldownOffer(root, {
+      steps,
+      focus: this.offerFocus,
+      onRemove: (i) => {
+        this.offerSteps = steps.filter((_, j) => j !== i);
+        this.draw();
+      },
+      onDismiss: () => {
+        this.offerDismissed = true;
+        this.draw();
+      },
+      onStart: () => this.startCooldown(steps),
+    });
+  }
+
+  private startCooldown(steps: CooldownStep[]): void {
+    const settings = this.plugin.settings;
+    this.rest.stop();
+    this.player = new CooldownPlayer(steps, {
+      feedback: this.feedback,
+      voice: this.voice,
+      sound: () => settings.restSound,
+      vibrate: () => settings.restVibrate,
+      speak: () => settings.cooldownVoice,
+      onProgress: (entries) => {
+        if (!this.session || !entries.length) return;
+        this.session.cooldown = entries;
+        this.scheduleSave();
+      },
+      onFinish: (entries) => {
+        this.player = null;
+        if (this.session && entries.length) {
+          this.session.cooldown = entries;
+          this.dirty = true;
+          this.flush();
+        }
+        this.offerDismissed = !entries.length;
+        this.syncAwake();
+        this.draw();
+        this.contentEl.scrollTop = 0;
+        this.plugin.refreshDashboards();
+      },
+    });
+    // Speech and sound start inside this tap, which is what lets iOS play them later on.
+    this.player.start(Date.now());
+    this.draw();
+    this.contentEl.scrollTop = 0;
+    this.syncAwake();
+  }
+
+  /** End a running cool-down, keeping what was held. */
+  private stopPlayer(): void {
+    this.player?.stop(Date.now());
+    this.player = null;
   }
 
   private paintProgress(): void {
@@ -685,6 +818,8 @@ export class SessionView extends ItemView {
     }
     this.syncAwake();
     this.draw();
+    // The cool-down is offered at the top, and the thumb that tapped Finish is at the bottom.
+    if (finishing && this.plugin.settings.cooldownOffer) this.contentEl.scrollTop = 0;
     this.plugin.refreshDashboards();
   }
 
@@ -702,6 +837,10 @@ export class SessionView extends ItemView {
    * buttons between finger-down and finger-up, so a "+15" tap could simply not register.
    */
   private onTick(): void {
+    if (this.player) {
+      this.player.tick(Date.now());
+      return;
+    }
     if (this.rest.running && this.rest.shouldAnnounce()) {
       if (this.plugin.settings.restSound) this.feedback.chime();
       if (this.plugin.settings.restVibrate) this.feedback.vibrate([250, 120, 250]);
@@ -786,7 +925,8 @@ export class SessionView extends ItemView {
 
   private syncAwake(): void {
     const active = this.app.workspace.getActiveViewOfType(SessionView) === this;
-    const want = active && !!this.session && this.session.status !== "complete" && this.plugin.settings.keepScreenOn;
+    const busy = !!this.session && (this.session.status !== "complete" || !!this.player);
+    const want = active && busy && this.plugin.settings.keepScreenOn;
     void this.awake.want(want);
   }
 
@@ -833,7 +973,7 @@ export class SessionView extends ItemView {
 
 /** What a session looks like for "did this change?" purposes. */
 function fingerprint(s: Session): string {
-  return JSON.stringify({ status: s.status, sets: s.sets, vitals: s.vitals });
+  return JSON.stringify({ status: s.status, sets: s.sets, vitals: s.vitals, cooldown: s.cooldown ?? [] });
 }
 
 /** Group set indices by exercise, preserving first-appearance order. */

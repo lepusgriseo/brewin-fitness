@@ -84,3 +84,13 @@ test("fitnessRange: a record must beat an earlier best — a first-ever set is n
     [["2026-07-24", "Bench", "weight", 65, 60]]
   );
 });
+
+test("fitnessRange: how many finished workouts a cool-down followed", () => {
+  const held = [{ exercise: "Wall Calf Stretch", seconds: null, left: 40, right: 40 }];
+  const sessions = [
+    sess("2026-07-20", [s("Bench", { reps: 5, weight: 60 })], { cooldown: held }),
+    sess("2026-07-21", [s("Push-up", { reps: 10 })], { kind: "daily" }),
+    sess("2026-07-22", [s("Push-up", { reps: 10, at: "09:00" })], { kind: "tally" }),
+  ];
+  assert.deepEqual(fitnessRange({ from: FROM, to: TO, today: TODAY, plan: null, sessions, activities: [] }).cooldown, { done: 1, of: 2 });
+});

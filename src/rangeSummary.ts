@@ -9,6 +9,7 @@ import { shiftISO } from "./dates";
 import { hasResult } from "./logging";
 import { Adherence, personalRecords, planAdherence, PRKind, sessionVolume } from "./stats";
 import { dailyRange, DailyRange } from "./daily";
+import { cooldownCount } from "./cooldown";
 import { Plan, Session, Weekday } from "./types";
 
 export interface FitnessRange {
@@ -30,6 +31,8 @@ export interface FitnessRange {
   activities: { label: string; count: number; distanceKm: number; durationMin: number }[];
   /** Records set in the range: the best in the range against the best before it. */
   records: { date: string; exercise: string; kind: PRKind; value: number; previous: number }[];
+  /** Finished workouts (daily ones included, tallies not) and how many a cool-down followed. */
+  cooldown: { done: number; of: number };
 }
 
 const round1 = (n: number) => Math.round(n * 10) / 10;
@@ -120,5 +123,6 @@ export function fitnessRange(o: {
   records.sort((a, b) => a.date.localeCompare(b.date) || a.exercise.localeCompare(b.exercise));
 
   const daily = dailyRange(o.sessions, o.from, o.to, o.today, o.daily?.days ?? [], o.daily?.routine ?? null);
-  return { from: o.from, to: o.to, plan, daily, sessions, tally, activities, records };
+  const cooldown = cooldownCount(o.sessions, o.from, o.to);
+  return { from: o.from, to: o.to, plan, daily, sessions, tally, activities, records, cooldown };
 }

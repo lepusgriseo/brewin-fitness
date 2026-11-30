@@ -17,6 +17,8 @@ export interface NewExerciseFields {
   equipment: string;
   mechanics: Exercise["mechanics"];
   exerciseType: string;
+  perSide?: boolean;
+  holdSec?: number | null;
 }
 
 /** Reads and mutates the exercise catalog. All file I/O lives here. */
@@ -60,6 +62,8 @@ export class ExerciseStore {
     if (f.mechanics) lines.push(`mechanics: ${f.mechanics}`);
     lines.push(
       `exercise_type: ${f.exerciseType}`,
+      ...(f.perSide ? ["per_side: true"] : []),
+      ...(f.holdSec != null ? [`hold_seconds: ${f.holdSec}`] : []),
       `created: ${today}`,
       `modified: ${today}`,
       "---",
