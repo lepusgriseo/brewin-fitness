@@ -81,38 +81,38 @@ export default class BrewinFitnessPlugin extends Plugin {
     this.addRibbonIcon("library", "Brewin Fitness: library", () => this.activateLibrary());
     this.addRibbonIcon("line-chart", "Brewin Fitness: progression", () => this.activateProgression());
 
-    this.addCommand({ id: "brewin-fitness-dashboard", name: "Open dashboard", callback: () => this.activateDashboard() });
-    this.addCommand({ id: "brewin-fitness-progression", name: "Open progression", callback: () => this.activateProgression() });
-    this.addCommand({ id: "brewin-fitness-library", name: "Open library (edit exercises, routines, plans)", callback: () => this.activateLibrary() });
-    this.addCommand({ id: "brewin-fitness-start-session", name: "Start a session", callback: () => this.startSessionFlow() });
-    this.addCommand({ id: "brewin-fitness-start-today", name: "Start today's scheduled session", callback: () => this.startScheduledToday() });
-    this.addCommand({ id: "brewin-fitness-start-daily", name: "Start today's daily workout", callback: () => void this.startDaily(todayISO()) });
+    this.addCommand({ id: "dashboard", name: "Open dashboard", callback: () => this.activateDashboard() });
+    this.addCommand({ id: "progression", name: "Open progression", callback: () => this.activateProgression() });
+    this.addCommand({ id: "library", name: "Open library (edit exercises, routines, plans)", callback: () => this.activateLibrary() });
+    this.addCommand({ id: "start-session", name: "Start a session", callback: () => this.startSessionFlow() });
+    this.addCommand({ id: "start-today", name: "Start today's scheduled session", callback: () => this.startScheduledToday() });
+    this.addCommand({ id: "start-daily", name: "Start today's daily workout", callback: () => void this.startDaily(todayISO()) });
     // Quick log for the mobile toolbar: one tap opens it, one tap per exercise.
-    this.addCommand({ id: "brewin-fitness-tally", name: "Quick tally…", icon: "plus-circle", callback: () => new TallyModal(this.app, this).open() });
+    this.addCommand({ id: "tally", name: "Quick tally…", icon: "plus-circle", callback: () => new TallyModal(this.app, this).open() });
     this.syncTallyCommands();
     this.addCommand({
-      id: "brewin-fitness-new-exercise",
+      id: "new-exercise",
       name: "New exercise",
       callback: () => new ExerciseModal(this.app, this.exercises, this.settings, () => this.refreshViews()).open(),
     });
     this.addCommand({
-      id: "brewin-fitness-new-routine",
+      id: "new-routine",
       name: "New routine",
       callback: () => new RoutineModal(this.app, this, () => this.refreshViews()).open(),
     });
     this.addCommand({
-      id: "brewin-fitness-new-plan",
+      id: "new-plan",
       name: "New plan",
       callback: () => new PlanModal(this.app, this, () => this.refreshViews()).open(),
     });
-    this.addCommand({ id: "brewin-fitness-archive-old", name: "Archive old sessions", callback: () => this.archiveOldFlow() });
+    this.addCommand({ id: "archive-old", name: "Archive old sessions", callback: () => this.archiveOldFlow() });
     this.addCommand({
-      id: "brewin-fitness-new-activity",
+      id: "new-activity",
       name: "New activity (manual — Garmin fallback)",
       callback: () => new ActivityModal(this.app, this.activities, () => this.refreshViews()).open(),
     });
     this.addCommand({
-      id: "brewin-fitness-log-wellness",
+      id: "log-wellness",
       name: "Log today's wellness (manual — Garmin fallback)",
       callback: () => new WellnessModal(this.app, this.settings, () => this.refreshViews()).open(),
     });
@@ -225,7 +225,7 @@ export default class BrewinFitnessPlugin extends Plugin {
    */
   syncTallyCommands(): void {
     const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-    const wanted = new Map(this.settings.tallyExercises.map((name) => [`brewin-fitness-tally-${slug(name)}`, name]));
+    const wanted = new Map(this.settings.tallyExercises.map((name) => [`tally-${slug(name)}`, name]));
     for (const id of [...this.tallyCommandIds]) {
       if (wanted.has(id)) continue;
       if (typeof this.removeCommand === "function") this.removeCommand(id); // Obsidian 1.7.2+
