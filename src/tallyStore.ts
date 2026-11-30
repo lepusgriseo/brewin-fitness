@@ -63,7 +63,7 @@ export class TallyStore {
       await this.enqueue(async () => {
         const file = await this.ensureFile(date);
         day.path = file.path;
-        await this.app.fileManager.processFrontMatter(file, (fm) => {
+        await this.app.fileManager.processFrontMatter(file, (fm: Record<string, unknown>) => {
           const list = Array.isArray(fm.sets) ? fm.sets : [];
           list.push(setToObject(set));
           fm.sets = list;
@@ -97,8 +97,8 @@ export class TallyStore {
     await this.enqueue(async () => {
       const file = fileByPath(this.app, day.path || this.pathFor(date));
       if (!file) return;
-      await this.app.fileManager.processFrontMatter(file, (fm) => {
-        const list: Array<Record<string, unknown>> = Array.isArray(fm.sets) ? fm.sets : [];
+      await this.app.fileManager.processFrontMatter(file, (fm: Record<string, unknown>) => {
+        const list: Array<Record<string, unknown>> = Array.isArray(fm.sets) ? (fm.sets as Array<Record<string, unknown>>) : [];
         // Remove the matching entry nearest the end — the file may hold sets this memory has not
         // seen yet (synced from another device), so position alone is not enough.
         for (let i = list.length - 1; i >= 0; i--) {

@@ -57,7 +57,7 @@ export class RoutineStore {
   async updateRoutine(routine: Routine): Promise<void> {
     const file = fileByPath(this.app, routine.path);
     if (!file) return;
-    await this.app.fileManager.processFrontMatter(file, (fm) => {
+    await this.app.fileManager.processFrontMatter(file, (fm: Record<string, unknown>) => {
       applyRoutineToFrontmatter(fm, routine);
       fm.modified = todayISO();
     });

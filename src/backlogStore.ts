@@ -69,7 +69,7 @@ export class BacklogStore {
     const file = await this.ensureFile();
     const fm = (this.app.metadataCache.getFileCache(file)?.frontmatter ?? {}) as Record<string, unknown>;
     if (num(fm.missed_sessions_count) === missed) return;
-    await this.app.fileManager.processFrontMatter(file, (f) => {
+    await this.app.fileManager.processFrontMatter(file, (f: Record<string, unknown>) => {
       f.missed_sessions_count = missed;
       f.generated = new Date().toISOString();
     });

@@ -73,7 +73,7 @@ export class ExerciseStore {
   async updateExercise(exercise: Exercise): Promise<void> {
     const file = fileByPath(this.app, exercise.path);
     if (!file) return;
-    await this.app.fileManager.processFrontMatter(file, (fm) => {
+    await this.app.fileManager.processFrontMatter(file, (fm: Record<string, unknown>) => {
       applyExerciseToFrontmatter(fm, exercise);
       fm.modified = todayISO();
     });

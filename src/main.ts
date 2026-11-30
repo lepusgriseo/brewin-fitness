@@ -486,7 +486,7 @@ export default class BrewinFitnessPlugin extends Plugin {
   }
 
   async loadSettings(): Promise<void> {
-    this.settings = Object.assign({}, DEFAULT_SETTINGS, await this.loadData());
+    this.settings = Object.assign({}, DEFAULT_SETTINGS, (await this.loadData()) as Partial<BrewinFitnessSettings> | null);
   }
 
   async saveSettings(): Promise<void> {

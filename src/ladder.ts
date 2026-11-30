@@ -139,7 +139,7 @@ export function ladderLine(state: LadderState, targetSets: number | null): strin
 export function applyRung(fm: Record<string, unknown>, index: number, from: string, to: string): boolean {
   const list = fm.exercises;
   if (!Array.isArray(list)) return false;
-  const entry = list[index];
+  const entry: unknown = list[index];
   if (!entry || typeof entry !== "object") return false;
   const e = entry as Record<string, unknown>;
   if (!sameLink(parseWikiLink(e.exercise), from)) return false;

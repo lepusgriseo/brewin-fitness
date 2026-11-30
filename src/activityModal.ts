@@ -64,7 +64,9 @@ export class ActivityModal extends Modal {
     });
 
     new Setting(contentEl).setName("Type").addDropdown((d) => {
-      TYPE_OPTIONS.forEach(([k, label]) => d.addOption(k, label));
+      TYPE_OPTIONS.forEach(([k, label]) => {
+        d.addOption(k, label);
+      });
       d.setValue(this.f.typeKey).onChange((v) => (this.f.typeKey = v));
     });
 

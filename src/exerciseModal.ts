@@ -48,12 +48,16 @@ export class ExerciseModal extends Modal {
     window.setTimeout(() => nameInput.focus(), 0);
 
     new Setting(contentEl).setName("Measurement").setDesc("Decides what a logged set records.").addDropdown((d) => {
-      (Object.keys(MEASUREMENT_LABELS) as MeasurementType[]).forEach((k) => d.addOption(k, MEASUREMENT_LABELS[k]));
+      (Object.keys(MEASUREMENT_LABELS) as MeasurementType[]).forEach((k) => {
+        d.addOption(k, MEASUREMENT_LABELS[k]);
+      });
       d.setValue(this.measurementType).onChange((v) => (this.measurementType = v as MeasurementType));
     });
 
     new Setting(contentEl).setName("Primary muscle").addDropdown((d) => {
-      this.settings.muscleGroups.forEach((m) => d.addOption(m, m));
+      this.settings.muscleGroups.forEach((m) => {
+        d.addOption(m, m);
+      });
       if (this.muscleGroup && !this.settings.muscleGroups.includes(this.muscleGroup)) d.addOption(this.muscleGroup, this.muscleGroup);
       d.setValue(this.muscleGroup).onChange((v) => (this.muscleGroup = v));
     });
@@ -63,7 +67,9 @@ export class ExerciseModal extends Modal {
     );
 
     new Setting(contentEl).setName("Equipment").addDropdown((d) => {
-      this.settings.equipment.forEach((e) => d.addOption(e, e));
+      this.settings.equipment.forEach((e) => {
+        d.addOption(e, e);
+      });
       if (this.equipment && !this.settings.equipment.includes(this.equipment)) d.addOption(this.equipment, this.equipment);
       d.setValue(this.equipment).onChange((v) => (this.equipment = v));
     });
@@ -77,7 +83,9 @@ export class ExerciseModal extends Modal {
     );
 
     new Setting(contentEl).setName("Type").addDropdown((d) => {
-      this.settings.exerciseTypes.forEach((e) => d.addOption(e, e));
+      this.settings.exerciseTypes.forEach((e) => {
+        d.addOption(e, e);
+      });
       if (this.exerciseType && !this.settings.exerciseTypes.includes(this.exerciseType)) d.addOption(this.exerciseType, this.exerciseType);
       d.setValue(this.exerciseType).onChange((v) => (this.exerciseType = v));
     });

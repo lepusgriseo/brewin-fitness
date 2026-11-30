@@ -60,7 +60,9 @@ export class PlanModal extends Modal {
         setting.addDropdown((d) => {
           d.addOption(NONE, i < slots.length ? "— remove —" : "＋ add");
           d.addOption(REST, "Rest");
-          routines.forEach((r) => d.addOption(r.name, r.name));
+          routines.forEach((r) => {
+            d.addOption(r.name, r.name);
+          });
           d.setValue(scheduleToOption(slot));
           d.onChange((v) => {
             const next = [...slots];

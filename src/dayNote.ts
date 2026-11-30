@@ -22,7 +22,7 @@ export async function upsertDayMetrics(
     const text = template instanceof TFile ? await app.vault.read(template) : null;
     file = await app.vault.create(path, newDayNote(text, dateISO));
   }
-  await app.fileManager.processFrontMatter(file, (fm) => {
+  await app.fileManager.processFrontMatter(file, (fm: Record<string, unknown>) => {
     for (const [k, v] of Object.entries(metrics)) {
       if (v === "" || v == null) continue;
       fm[k] = v;

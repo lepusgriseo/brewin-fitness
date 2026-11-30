@@ -117,7 +117,7 @@ export class SessionStore {
   async persist(session: Session): Promise<void> {
     const file = fileByPath(this.app, session.path);
     if (!file) return;
-    await this.app.fileManager.processFrontMatter(file, (fm) => {
+    await this.app.fileManager.processFrontMatter(file, (fm: Record<string, unknown>) => {
       applySessionToFrontmatter(fm, session);
       fm.modified = todayISO();
     });

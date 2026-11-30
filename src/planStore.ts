@@ -63,7 +63,7 @@ export class PlanStore {
   async updatePlan(plan: Plan): Promise<void> {
     const file = fileByPath(this.app, plan.path);
     if (!file) return;
-    await this.app.fileManager.processFrontMatter(file, (fm) => {
+    await this.app.fileManager.processFrontMatter(file, (fm: Record<string, unknown>) => {
       applyPlanToFrontmatter(fm, plan);
       fm.modified = todayISO();
     });
