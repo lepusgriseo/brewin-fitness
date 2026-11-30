@@ -26,7 +26,7 @@ export const DEFAULT_CHART_HEIGHT = 200;
 const DEFAULT_MARGIN = { top: 12, right: 14, bottom: 26, left: 44 };
 
 function el(name: string, attrs: Record<string, string | number> = {}, cls?: string): SVGElement {
-  const node = document.createElementNS(SVG_NS, name);
+  const node = activeDocument.createElementNS(SVG_NS, name);
   for (const k of Object.keys(attrs)) node.setAttribute(k, String(attrs[k]));
   if (cls) node.setAttribute("class", cls);
   return node;
@@ -100,7 +100,7 @@ export function renderLineChart(parent: HTMLElement, series: ChartSeries, opts: 
     dot.appendChild(title);
     if (opts.onPointClick) {
       dot.addEventListener("click", () => opts.onPointClick!(pts[i]));
-      (dot as SVGElement).setAttribute("cursor", "pointer");
+      (dot).setAttribute("cursor", "pointer");
     }
     svg.appendChild(dot);
   });

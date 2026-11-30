@@ -1,8 +1,9 @@
-import { App, PluginSettingTab, Setting, SettingDefinitionItem } from "obsidian";
+import { App, PluginSettingTab, SettingDefinitionItem } from "obsidian";
 import { Defs, grouped, heading, note, settingRow } from "./settingDefs";
 import type BrewinFitnessPlugin from "./main";
 import { WEEKDAYS, WEEKDAY_LABELS } from "./schedule";
 import { Weekday } from "./types";
+import { runAsync } from "./runAsync";
 
 export interface BrewinFitnessSettings {
   plansFolder: string;
@@ -250,14 +251,14 @@ export class BrewinFitnessSettingTab extends PluginSettingTab {
           b.setAttr("aria-pressed", String(on()));
         };
         paint();
-        b.addEventListener("click", async () => {
+        b.addEventListener("click", () => runAsync(async () => {
           const next = on() ? this.plugin.settings.dailyDays.filter((d) => d !== day) : [...this.plugin.settings.dailyDays, day];
           // A new array every time: loadSettings is a shallow assign, so the default list is shared.
           this.plugin.settings.dailyDays = WEEKDAYS.filter((d) => next.includes(d));
           paint();
           await this.plugin.saveSettings();
           this.plugin.refreshViews();
-        });
+        }));
       }
       })
     );

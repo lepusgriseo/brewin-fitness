@@ -202,7 +202,7 @@ export function weekStatus(plan: Plan | null, sessions: Session[], todayISO: str
     const slots: DaySlot[] = routines.map((routine) => {
       const k = unused.findIndex((s) => sameLink(s.routine, routine));
       const hit = k >= 0 ? unused.splice(k, 1)[0] : null;
-      return { routine, state: "missed" as SlotState, sessionPath: hit?.path ?? null };
+      return { routine, state: "missed", sessionPath: hit?.path ?? null };
     });
     for (const slot of slots) {
       if (!slot.sessionPath && unused.length) slot.sessionPath = unused.shift()!.path;

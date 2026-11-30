@@ -35,7 +35,7 @@ export class RoutineStore {
     const today = todayISO();
     const lines = ["---", `up: "[[${this.settings.hubNote}]]"`, "tags:", `  - ${ROUTINE_TAG}`, "exercises:"];
     for (const re of exercises) {
-      const o = routineExerciseToObject(re) as Record<string, unknown>;
+      const o = routineExerciseToObject(re);
       lines.push(`  - exercise: "${o.exercise}"`);
       for (const k of Object.keys(o)) {
         if (k === "exercise") continue;

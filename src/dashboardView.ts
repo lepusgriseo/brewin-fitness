@@ -16,6 +16,7 @@ import { weeklyActivitySummary, weekDailyPoints, WeekSummary } from "./activityS
 import { Activity } from "./activity";
 import { renderBarChart } from "./charts";
 import { ActivityModal } from "./activityModal";
+import { runAsync } from "./runAsync";
 
 export const FITNESS_DASHBOARD_VIEW_TYPE = "brewin-fitness-dashboard";
 
@@ -106,7 +107,7 @@ export class DashboardView extends ItemView {
       info.createDiv({ cls: "brewin-fitness-today-routine", text: routine });
       if (logged) info.createDiv({ cls: "brewin-fitness-today-flag", text: logged.status === "complete" ? "✓ Done" : this.progressText(logged) });
       const b = row.createEl("button", { cls: logged?.status === "complete" ? "" : "mod-cta", text: logged ? (logged.status === "complete" ? "Open" : "Continue") : "Start" });
-      b.addEventListener("click", () => (logged ? this.plugin.openSession(logged.path) : this.plugin.startScheduledRoutine(routine, today)));
+      b.addEventListener("click", () => runAsync(async () => (logged ? this.plugin.openSession(logged.path) : this.plugin.startScheduledRoutine(routine, today))));
     }
     // The day's tally and the daily workout have their own cards; neither is an unplanned session.
     for (const s of this.sessions.filter((x) => x.date === today && x.kind !== "tally" && x.kind !== "daily")) {
@@ -115,7 +116,7 @@ export class DashboardView extends ItemView {
       const info = row.createDiv({ cls: "brewin-fitness-today-info" });
       info.createDiv({ cls: "brewin-fitness-today-routine", text: s.routine ?? "Ad-hoc" });
       info.createDiv({ cls: "brewin-fitness-today-flag", text: s.status === "complete" ? "extra · done" : "extra · " + this.progressText(s) });
-      row.createEl("button", { text: "Open" }).addEventListener("click", () => this.plugin.openSession(s.path));
+      row.createEl("button", { text: "Open" }).addEventListener("click", () => runAsync(async () => this.plugin.openSession(s.path)));
     }
   }
 
@@ -192,7 +193,7 @@ export class DashboardView extends ItemView {
       return;
     }
     // A past day without one starts it on that day: logging one you did but forgot to record.
-    cell.addEventListener("click", () => (day.sessionPath ? this.plugin.openSession(day.sessionPath) : void this.plugin.startDaily(day.date)));
+    cell.addEventListener("click", () => runAsync(async () => (day.sessionPath ? this.plugin.openSession(day.sessionPath) : void this.plugin.startDaily(day.date))));
   }
 
   private renderLadder(list: HTMLElement, routine: Routine, slot: RoutineExercise, index: number, state: LadderState): void {
@@ -245,10 +246,10 @@ export class DashboardView extends ItemView {
       const next = state.next;
       const up = row.createEl("button", { cls: "mod-cta brewin-fitness-ladder-up", text: "Move up" });
       up.setAttr("aria-label", `Move ${slot.exercise} up to ${next}`);
-      up.addEventListener("click", async () => {
+      up.addEventListener("click", () => runAsync(async () => {
         up.disabled = true;
         await this.plugin.setRung(routine, index, slot.exercise, next);
-      });
+      }));
     }
   }
 
@@ -329,7 +330,7 @@ export class DashboardView extends ItemView {
       if (day.slots.length || day.extras.length) menu.addSeparator();
       menu.addItem((i) =>
         i.setTitle("Log another session…").setIcon("plus").onClick(() =>
-          new SessionModal(this.app, this.plugin, (path) => this.plugin.openSession(path), day.date).open()
+          new SessionModal(this.app, this.plugin, (path) => runAsync(async () => this.plugin.openSession(path)), day.date).open()
         )
       );
     }
@@ -379,7 +380,7 @@ export class DashboardView extends ItemView {
     }
     for (const s of recent) {
       const row = root.createDiv({ cls: "brewin-fitness-recent-row" });
-      row.addEventListener("click", () => this.plugin.openSession(s.path));
+      row.addEventListener("click", () => runAsync(async () => this.plugin.openSession(s.path)));
       row.createSpan({ cls: "brewin-fitness-recent-date", text: shortDate(s.date) });
       row.createSpan({ cls: "brewin-fitness-recent-name", text: s.routine ?? "Ad-hoc" });
       const exercises = new Set(s.sets.map((x) => x.exercise.toLowerCase())).size;

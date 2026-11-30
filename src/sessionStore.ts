@@ -92,7 +92,7 @@ export class SessionStore {
     lines.push("sets:");
     if (s.sets.length) {
       for (const set of s.sets) {
-        const o = setToObject(set) as Record<string, unknown>;
+        const o = setToObject(set);
         lines.push(`  - exercise: "${o.exercise}"`);
         for (const k of Object.keys(o)) {
           if (k === "exercise") continue;

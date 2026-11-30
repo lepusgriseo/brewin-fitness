@@ -4,6 +4,7 @@ import type BrewinFitnessPlugin from "./main";
 import { ExerciseModal } from "./exerciseModal";
 import { LadderModal } from "./ladderModal";
 import { MeasurementType, Routine, RoutineExercise } from "./types";
+import { runAsync } from "./runAsync";
 
 function blankRow(exercise = ""): RoutineExercise {
   return {
@@ -54,7 +55,7 @@ export class RoutineModal extends Modal {
 
     const btns = contentEl.createDiv({ cls: "brewin-fitness-buttons" });
     btns.createEl("button", { text: "Cancel" }).addEventListener("click", () => this.close());
-    btns.createEl("button", { text: this.existing ? "Save" : "Create", cls: "mod-cta" }).addEventListener("click", () => this.save());
+    btns.createEl("button", { text: this.existing ? "Save" : "Create", cls: "mod-cta" }).addEventListener("click", () => runAsync(async () => this.save()));
   }
 
   private firstExerciseName(): string {

@@ -2,6 +2,7 @@ import { App, Modal, Notice, Setting } from "obsidian";
 import { BrewinFitnessSettings } from "./settings";
 import { todayISO } from "./dates";
 import { upsertDayMetrics } from "./dayNote";
+import { runAsync } from "./runAsync";
 
 /** Frontmatter key -> label. Matches the keys `garmin-sync` writes, so a later
  *  sync overwrites these with the real numbers. */
@@ -55,7 +56,7 @@ export class WellnessModal extends Modal {
 
     const btns = contentEl.createDiv({ cls: "brewin-fitness-buttons" });
     btns.createEl("button", { text: "Cancel" }).addEventListener("click", () => this.close());
-    btns.createEl("button", { text: "Save", cls: "mod-cta" }).addEventListener("click", () => this.save());
+    btns.createEl("button", { text: "Save", cls: "mod-cta" }).addEventListener("click", () => runAsync(async () => this.save()));
   }
 
   private async save(): Promise<void> {

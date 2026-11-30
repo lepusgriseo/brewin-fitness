@@ -4,6 +4,7 @@ import { ExercisePicker } from "./exercisePicker";
 import { formatTally, hourStrip, tallyAmount, tallyDay, tallyField, TallyField, totalsByDay, wakingHours } from "./tally";
 import { formatISO, parseISO, todayISO, weekDates } from "./dates";
 import { MeasurementType } from "./types";
+import { runAsync } from "./runAsync";
 
 /** An amount changed with − / + before logging, per exercise, until the plugin reloads. */
 const nextAmount = new Map<string, number>();
@@ -99,7 +100,7 @@ export function renderTallyPanel(parent: HTMLElement, plugin: BrewinFitnessPlugi
   setIcon(add.createSpan(), "plus");
   add.createSpan({ text: "Tally another exercise" });
   add.addEventListener("click", () =>
-    new ExercisePicker(plugin.app, plugin.exercisesByRecency(), async (ex) => {
+    new ExercisePicker(plugin.app, plugin.exercisesByRecency(), (ex) => runAsync(async () => {
       if (!plugin.settings.tallyExercises.some((n) => n.toLowerCase() === ex.name.toLowerCase())) {
         // Replaced, not pushed: until first saved, this list is DEFAULT_SETTINGS' own array.
         plugin.settings.tallyExercises = [...plugin.settings.tallyExercises, ex.name];
@@ -107,7 +108,7 @@ export function renderTallyPanel(parent: HTMLElement, plugin: BrewinFitnessPlugi
         plugin.syncTallyCommands();
       }
       redraw();
-    }, "Tally which exercise?").open()
+    }), "Tally which exercise?").open()
   );
 }
 

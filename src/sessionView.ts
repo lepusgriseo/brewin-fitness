@@ -26,6 +26,7 @@ import { ExercisePicker } from "./exercisePicker";
 import { sameLink } from "./links";
 import { parseISO } from "./dates";
 import { LoggedSet, MeasurementType, RoutineExercise, Session, SessionVitals } from "./types";
+import { runAsync } from "./runAsync";
 
 export const FITNESS_SESSION_VIEW_TYPE = "brewin-fitness-session";
 
@@ -128,8 +129,8 @@ export class SessionView extends ItemView {
     this.registerEvent(this.app.metadataCache.on("changed", (file) => this.onExternalChange(file)));
     this.registerEvent(this.app.vault.on("rename", (file, oldPath) => this.onRename(file, oldPath)));
     this.registerEvent(this.app.workspace.on("active-leaf-change", () => this.syncAwake()));
-    this.registerDomEvent(document, "visibilitychange", () => {
-      if (document.visibilityState !== "visible") return;
+    this.registerDomEvent(activeDocument, "visibilitychange", () => {
+      if (activeDocument.visibilityState !== "visible") return;
       void this.awake.onVisible();
       this.paintBar();
     });
@@ -478,7 +479,7 @@ export class SessionView extends ItemView {
     const press = (dir: 1 | -1) => {
       this.feedback.prime();
       set[f] = stepValue(set[f], hint, dir * step);
-      inp.value = fmt(set[f]!);
+      inp.value = fmt(set[f]);
       this.edited(ctx, index);
     };
     minus?.addEventListener("click", () => press(-1));
@@ -775,11 +776,11 @@ export class SessionView extends ItemView {
       const close = bar.createEl("button", { cls: "mod-cta" });
       setIcon(close.createSpan(), "check");
       close.createSpan({ text: "Close" });
-      close.addEventListener("click", async () => {
+      close.addEventListener("click", () => runAsync(async () => {
         this.flush();
         await this.plugin.activateDashboard();
         this.leaf.detach();
-      });
+      }));
     }
   }
 

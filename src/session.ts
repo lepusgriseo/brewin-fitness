@@ -17,7 +17,7 @@ function num(v: unknown): number | null {
 
 function asStatus(v: unknown): SessionStatus {
   const s = String(v ?? "planned").toLowerCase();
-  return s === "active" || s === "complete" ? (s as SessionStatus) : "planned";
+  return s === "active" || s === "complete" ? (s) : "planned";
 }
 
 function setFromObject(raw: unknown): LoggedSet | null {

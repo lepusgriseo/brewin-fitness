@@ -14,7 +14,7 @@ export function asMeasurement(v: unknown): MeasurementType {
 
 function asMechanics(v: unknown): Mechanics | null {
   const s = String(v ?? "").toLowerCase().trim();
-  return s === "compound" || s === "isolation" ? (s as Mechanics) : null;
+  return s === "compound" || s === "isolation" ? (s) : null;
 }
 
 function asStr(v: unknown): string {

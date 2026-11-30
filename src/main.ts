@@ -25,6 +25,7 @@ import { formatTally, tallyAmount, tallyDay } from "./tally";
 import { fitnessRange, FitnessRange } from "./rangeSummary";
 import { applyRung } from "./ladder";
 import { Routine } from "./types";
+import { runAsync } from "./runAsync";
 
 export default class BrewinFitnessPlugin extends Plugin {
   settings!: BrewinFitnessSettings;
@@ -273,7 +274,7 @@ export default class BrewinFitnessPlugin extends Plugin {
   // ── Session flows ────────────────────────────────────────────────────────
 
   startSessionFlow(): void {
-    new SessionModal(this.app, this, (path) => this.openSession(path)).open();
+    new SessionModal(this.app, this, (path) => runAsync(async () => this.openSession(path))).open();
   }
 
   /**
@@ -283,7 +284,7 @@ export default class BrewinFitnessPlugin extends Plugin {
   async startScheduledRoutine(routineName: string, dateISO: string): Promise<void> {
     const already = this.sessions.getForRoutineOnDate(routineName, dateISO);
     if (already) {
-      this.openSession(already.path);
+      void this.openSession(already.path);
       return;
     }
     const routine = this.routines.getByName(routineName);
@@ -293,7 +294,7 @@ export default class BrewinFitnessPlugin extends Plugin {
     }
     const plan = this.plans.getActivePlan();
     const file = await this.sessions.startSession(routine, dateISO, plan?.name ?? null);
-    this.openSession(file.path);
+    void this.openSession(file.path);
   }
 
   // ── The daily workout ────────────────────────────────────────────────────
@@ -313,11 +314,11 @@ export default class BrewinFitnessPlugin extends Plugin {
     }
     const existing = this.sessions.getAllForDate(dateISO).find((s) => s.kind === "daily") ?? null;
     if (existing) {
-      this.openSession(existing.path);
+      void this.openSession(existing.path);
       return;
     }
     const file = await this.sessions.startSession(routine, dateISO, null);
-    this.openSession(file.path);
+    void this.openSession(file.path);
   }
 
   /** Choose the daily routine from the dashboard, as the plan is chosen. */
@@ -380,7 +381,7 @@ export default class BrewinFitnessPlugin extends Plugin {
     const next = slots.find((r) => !this.sessions.getForRoutineOnDate(r, today));
     if (!next) {
       const last = this.sessions.getForRoutineOnDate(slots[slots.length - 1], today)!;
-      this.openSession(last.path);
+      void this.openSession(last.path);
       return;
     }
     await this.startScheduledRoutine(next, today);
@@ -397,7 +398,7 @@ export default class BrewinFitnessPlugin extends Plugin {
 
   openFile(path: string): void {
     const f = this.app.vault.getAbstractFileByPath(path);
-    if (f instanceof TFile) this.app.workspace.getLeaf(false).openFile(f);
+    if (f instanceof TFile) void this.app.workspace.getLeaf(false).openFile(f);
   }
 
   archiveOldFlow(): void {
@@ -406,11 +407,11 @@ export default class BrewinFitnessPlugin extends Plugin {
       title: "Archive old sessions",
       body: `Move sessions dated before ${cutoff} into "${this.settings.sessionsArchiveFolder}"? They stay counted in progression.`,
       cta: "Archive",
-      onConfirm: async () => {
+      onConfirm: () => runAsync(async () => {
         const n = await this.sessions.archiveOldSessions(cutoff);
         new Notice(`Archived ${n} session${n === 1 ? "" : "s"}.`);
         this.refreshViews();
-      },
+      }),
     }).open();
   }
 

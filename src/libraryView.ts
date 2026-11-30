@@ -6,6 +6,7 @@ import { PlanModal } from "./planModal";
 import { ConfirmModal } from "./confirmModal";
 import { sessionsPerWeek, trainingDaysPerWeek } from "./stats";
 import { Exercise } from "./types";
+import { runAsync } from "./runAsync";
 
 export const FITNESS_LIBRARY_VIEW_TYPE = "brewin-fitness-library";
 
@@ -142,11 +143,11 @@ export class LibraryView extends ItemView {
           ? undefined
           : {
               label: "Set active",
-              onClick: async () => {
+              onClick: () => runAsync(async () => {
                 this.plugin.plans.setActivePath(p.path);
                 await this.plugin.saveSettings();
                 this.plugin.refreshViews();
-              },
+              }),
             },
         onEdit: () => new PlanModal(this.app, this.plugin, () => this.plugin.refreshViews(), p).open(),
         onDelete: () => this.confirmDelete(`plan "${p.name}"`, async () => {
@@ -193,10 +194,10 @@ export class LibraryView extends ItemView {
       title: "Delete",
       body: `Move ${what} to trash? Logged sessions that reference it are left as-is.`,
       cta: "Delete",
-      onConfirm: async () => {
+      onConfirm: () => runAsync(async () => {
         await run();
         this.plugin.refreshViews();
-      },
+      }),
     }).open();
   }
 }

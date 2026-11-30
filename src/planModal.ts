@@ -2,6 +2,7 @@ import { App, Modal, Notice, Setting, TFile } from "obsidian";
 import type BrewinFitnessPlugin from "./main";
 import { dayList, emptySchedule, WEEKDAYS, WEEKDAY_LABELS } from "./schedule";
 import { Plan, PlanSchedule, ScheduleValue, Weekday } from "./types";
+import { runAsync } from "./runAsync";
 
 const REST = "__rest__";
 const NONE = "__none__";
@@ -16,7 +17,7 @@ export class PlanModal extends Modal {
   constructor(app: App, private plugin: BrewinFitnessPlugin, private onSaved: () => void, private existing?: Plan) {
     super(app);
     this.name = existing?.name ?? "";
-    this.schedule = existing ? { ...existing.schedule } : (emptySchedule() as PlanSchedule);
+    this.schedule = existing ? { ...existing.schedule } : (emptySchedule());
     this.makeActive = existing ? plugin.settings.activePlanPath === existing.path : true;
   }
 
@@ -38,7 +39,7 @@ export class PlanModal extends Modal {
 
     const btns = contentEl.createDiv({ cls: "brewin-fitness-buttons" });
     btns.createEl("button", { text: "Cancel" }).addEventListener("click", () => this.close());
-    btns.createEl("button", { text: this.existing ? "Save" : "Create", cls: "mod-cta" }).addEventListener("click", () => this.save());
+    btns.createEl("button", { text: this.existing ? "Save" : "Create", cls: "mod-cta" }).addEventListener("click", () => runAsync(async () => this.save()));
   }
 
   /**

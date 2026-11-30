@@ -4,6 +4,7 @@ import { shiftISO, todayISO } from "./dates";
 import { sameLink } from "./links";
 import { dayList, WEEKDAYS } from "./schedule";
 import { Routine } from "./types";
+import { runAsync } from "./runAsync";
 
 /**
  * Start a session: the day's scheduled sessions first, then any routine by search, then a blank one.
@@ -103,10 +104,10 @@ export class SessionModal extends Modal {
       setIcon(b.createSpan({ cls: "brewin-fitness-pick-icon" }), logged ? (logged.status === "complete" ? "check-circle-2" : "play-circle") : "circle");
       b.createSpan({ cls: "brewin-fitness-pick-name", text: name });
       b.createSpan({ cls: "brewin-fitness-pick-meta", text: logged ? (logged.status === "complete" ? "done · open" : "continue") : "start" });
-      b.addEventListener("click", async () => {
+      b.addEventListener("click", () => runAsync(async () => {
         await this.plugin.startScheduledRoutine(name, this.date);
         this.close();
-      });
+      }));
     }
   }
 

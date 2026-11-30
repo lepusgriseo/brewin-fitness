@@ -2,6 +2,7 @@ import { App, Modal, Notice, Setting } from "obsidian";
 import { ExerciseStore } from "./exerciseStore";
 import { BrewinFitnessSettings } from "./settings";
 import { Exercise, MeasurementType } from "./types";
+import { runAsync } from "./runAsync";
 
 const MEASUREMENT_LABELS: Record<MeasurementType, string> = {
   "weighted-reps": "Weighted (reps × weight)",
@@ -83,7 +84,7 @@ export class ExerciseModal extends Modal {
 
     const btns = contentEl.createDiv({ cls: "brewin-fitness-buttons" });
     btns.createEl("button", { text: "Cancel" }).addEventListener("click", () => this.close());
-    btns.createEl("button", { text: this.existing ? "Save" : "Create", cls: "mod-cta" }).addEventListener("click", () => this.save());
+    btns.createEl("button", { text: this.existing ? "Save" : "Create", cls: "mod-cta" }).addEventListener("click", () => runAsync(async () => this.save()));
   }
 
   private async save(): Promise<void> {

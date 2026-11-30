@@ -74,7 +74,8 @@ export interface Routine {
 // ── Plans ───────────────────────────────────────────────────────────────────
 
 /** A value is a routine wikilink basename, the literal "rest", or null (unset). */
-export type ScheduleValue = string | "rest" | null;
+/** A routine name, the word "rest" for a rest day, or null when nothing is planned. */
+export type ScheduleValue = string | null;
 
 /**
  * What a day holds: one slot, or several in the order they are trained.

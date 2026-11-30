@@ -2,6 +2,7 @@ import { App, Modal, Notice, Setting } from "obsidian";
 import { ActivityStore } from "./activityStore";
 import { ACTIVITY_LABELS, NewActivityFields } from "./activity";
 import { todayISO } from "./dates";
+import { runAsync } from "./runAsync";
 
 /** Common Garmin activity types offered in the dropdown (typeKey -> label). */
 const TYPE_OPTIONS: [string, string][] = [
@@ -85,7 +86,7 @@ export class ActivityModal extends Modal {
 
     const btns = contentEl.createDiv({ cls: "brewin-fitness-buttons" });
     btns.createEl("button", { text: "Cancel" }).addEventListener("click", () => this.close());
-    btns.createEl("button", { text: "Create", cls: "mod-cta" }).addEventListener("click", () => this.save());
+    btns.createEl("button", { text: "Create", cls: "mod-cta" }).addEventListener("click", () => runAsync(async () => this.save()));
   }
 
   private async save(): Promise<void> {
@@ -101,7 +102,7 @@ export class ActivityModal extends Modal {
     new Notice(`Logged: ${(ACTIVITY_LABELS[this.f.typeKey] ?? this.f.typeKey)} · ${this.f.date}`);
     this.onSaved();
     this.close();
-    this.app.workspace.getLeaf(false).openFile(file);
+    void this.app.workspace.getLeaf(false).openFile(file);
   }
 
   onClose(): void {
