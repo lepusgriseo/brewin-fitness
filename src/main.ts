@@ -1,13 +1,15 @@
 import { Menu, Notice, Platform, Plugin, TAbstractFile, TFile, WorkspaceLeaf } from "obsidian";
 import { BrewinFitnessSettings, BrewinFitnessSettingTab, DEFAULT_SETTINGS } from "./settings";
 import { ExerciseStore } from "./exerciseStore";
+import type { KitChoice } from "./exercisePicker";
+import { parseKits } from "./kits";
 import { RoutineStore } from "./routineStore";
 import { PlanStore } from "./planStore";
 import { SessionStore } from "./sessionStore";
 import { ActivityStore } from "./activityStore";
 import { BacklogStore } from "./backlogStore";
 import { ActivityModal } from "./activityModal";
-import { WellnessModal } from "./wellnessModal";
+import { BODY_FORM, WellnessModal } from "./wellnessModal";
 import { DashboardView, FITNESS_DASHBOARD_VIEW_TYPE } from "./dashboardView";
 import { FITNESS_SESSION_VIEW_TYPE, SessionView } from "./sessionView";
 import { FITNESS_PROGRESSION_VIEW_TYPE, ProgressionView } from "./progressionView";
@@ -89,8 +91,14 @@ export default class BrewinFitnessPlugin extends Plugin {
     this.addCommand({ id: "library", name: "Open library (edit exercises, routines, plans)", callback: () => this.activateLibrary() });
     this.addCommand({ id: "start-session", name: "Start a session", callback: () => this.startSessionFlow() });
     this.addCommand({ id: "start-today", name: "Start today's scheduled session", callback: () => this.startScheduledToday() });
-    this.addCommand({ id: "start-daily", name: "Start today's daily workout", callback: () => void this.startDaily(todayISO()) });
-    this.addCommand({ id: "cool-down", name: "Cool down after today's workout", callback: () => void this.cooldownToday() });
+    // A feature switched off in settings takes its commands out of the palette.
+    const when = (on: () => boolean, run: () => void) => (checking: boolean) => {
+      if (!on()) return false;
+      if (!checking) run();
+      return true;
+    };
+    this.addCommand({ id: "start-daily", name: "Start today's daily workout", checkCallback: when(() => this.settings.dailyOn, () => void this.startDaily(todayISO())) });
+    this.addCommand({ id: "cool-down", name: "Cool down after today's workout", checkCallback: when(() => this.settings.cooldownOn, () => void this.cooldownToday()) });
     // Quick log for the mobile toolbar: one tap opens it, one tap per exercise.
     this.addCommand({ id: "tally", name: "Quick tally…", icon: "plus-circle", callback: () => new TallyModal(this.app, this).open() });
     this.syncTallyCommands();
@@ -113,12 +121,17 @@ export default class BrewinFitnessPlugin extends Plugin {
     this.addCommand({
       id: "new-activity",
       name: "New activity (manual — Garmin fallback)",
-      callback: () => new ActivityModal(this.app, this.activities, () => this.refreshViews()).open(),
+      checkCallback: when(() => this.settings.garminOn, () => new ActivityModal(this.app, this.activities, () => this.refreshViews()).open()),
+    });
+    this.addCommand({
+      id: "log-body",
+      name: "Log body measurements (weight, body fat, tape)",
+      callback: () => new WellnessModal(this.app, this.settings, () => this.refreshViews(), BODY_FORM).open(),
     });
     this.addCommand({
       id: "log-wellness",
       name: "Log today's wellness (manual — Garmin fallback)",
-      callback: () => new WellnessModal(this.app, this.settings, () => this.refreshViews()).open(),
+      checkCallback: when(() => this.settings.garminOn, () => new WellnessModal(this.app, this.settings, () => this.refreshViews()).open()),
     });
 
     this.addSettingTab(new BrewinFitnessSettingTab(this.app, this));
@@ -167,6 +180,18 @@ export default class BrewinFitnessPlugin extends Plugin {
     return [s.plansFolder, s.routinesFolder, s.exercisesFolder, s.sessionsFolder, s.activitiesFolder].some(
       (folder) => folder && (path === `${folder}.md` || path.startsWith(`${folder}/`))
     );
+  }
+
+  /** The equipment kit chips for the exercise picker; the kit chosen is kept per device. */
+  kitChoice(): KitChoice {
+    return {
+      kits: parseKits(this.settings.kits),
+      current: () => {
+        const v: unknown = this.app.loadLocalStorage("brewin-fitness-kit");
+        return typeof v === "string" ? v : "";
+      },
+      set: (name: string) => this.app.saveLocalStorage("brewin-fitness-kit", name || null),
+    };
   }
 
   /**

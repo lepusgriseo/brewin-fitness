@@ -19,6 +19,7 @@ export interface NewExerciseFields {
   exerciseType: string;
   perSide?: boolean;
   holdSec?: number | null;
+  media?: string[];
 }
 
 /** Reads and mutates the exercise catalog. All file I/O lives here. */
@@ -64,6 +65,7 @@ export class ExerciseStore {
       `exercise_type: ${f.exerciseType}`,
       ...(f.perSide ? ["per_side: true"] : []),
       ...(f.holdSec != null ? [`hold_seconds: ${f.holdSec}`] : []),
+      ...(f.media?.length ? ["media:", ...f.media.map((m) => `  - ${JSON.stringify(m)}`)] : []),
       `created: ${today}`,
       `modified: ${today}`,
       "---",

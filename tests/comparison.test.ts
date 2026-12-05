@@ -228,3 +228,13 @@ test("an ad-hoc session (no routine) still compares against any session", () => 
   assert.equal(b.lastDate, "2026-10-06");
   assert.equal(b.best, 100);
 });
+
+test("isNewBest: beats the best ever, either direction; never on a first ever session", async () => {
+  const { isNewBest } = await import("../src/comparison");
+  const set = (o: Record<string, number>) => ({ exercise: "X", reps: null, weight: null, rpe: null, duration: null, distance: null, time: null, ascent: null, hr: null, done: true, ...o });
+  assert.equal(isNewBest([set({ reps: 16 }), set({ reps: 12 })], "reps", false, 15), true);
+  assert.equal(isNewBest([set({ reps: 15 })], "reps", false, 15), false);
+  assert.equal(isNewBest([set({ time: 590 })], "time", true, 600), true);
+  assert.equal(isNewBest([set({ reps: 40 })], "reps", false, null), false);
+  assert.equal(isNewBest([], "reps", false, 10), false);
+});

@@ -5,6 +5,7 @@ import { ExerciseModal } from "./exerciseModal";
 import { LadderModal } from "./ladderModal";
 import { MeasurementType, Routine, RoutineExercise } from "./types";
 import { runAsync } from "./runAsync";
+import { PRESETS, resolvePreset } from "./presets";
 
 function blankRow(exercise = ""): RoutineExercise {
   return {
@@ -32,6 +33,37 @@ export class RoutineModal extends Modal {
     this.rows = existing ? existing.exercises.map((e) => ({ ...e })) : [blankRow()];
   }
 
+  /**
+   * A new routine can start from a preset: its rows are filled with the library's own exercises (the
+   * first of each slot's names that exists), and slots with none are named so they can be added.
+   */
+  private renderPresets(parent: HTMLElement, nameInput: HTMLInputElement): void {
+    const box = parent.createDiv({ cls: "brewin-fitness-presets" });
+    box.createDiv({ cls: "brewin-fitness-presets-label", text: "Start from a preset" });
+    const chips = box.createDiv({ cls: "brewin-fitness-presets-row" });
+    const about = box.createDiv({ cls: "brewin-fitness-hint" });
+    about.setText("Or build it row by row below.");
+    const library = this.plugin.exercises.getExercises().map((e) => e.name);
+    for (const preset of PRESETS) {
+      const b = chips.createEl("button", { cls: "brewin-fitness-preset-chip", text: preset.name });
+      b.addEventListener("click", () => {
+        const { rows, missing } = resolvePreset(preset, library);
+        if (!rows.length) {
+          about.setText(`None of ${preset.name}'s exercises are in your library yet. Add them with ＋ New exercise.`);
+          return;
+        }
+        this.rows = rows;
+        if (!this.name.trim() || PRESETS.some((p) => p.name === this.name)) {
+          this.name = preset.name;
+          nameInput.value = preset.name;
+        }
+        chips.querySelectorAll("button").forEach((x) => x.toggleClass("is-on", x === b));
+        about.setText(preset.about + (missing.length ? ` Not in your library, so left out: ${missing.join(", ")}.` : ""));
+        this.renderRows();
+      });
+    }
+  }
+
   onOpen(): void {
     const { contentEl } = this;
     contentEl.addClass("brewin-fitness-modal-wide");
@@ -40,6 +72,8 @@ export class RoutineModal extends Modal {
     const nameInput = contentEl.createEl("input", { type: "text", cls: "brewin-fitness-title", placeholder: "Routine name (e.g. Heavy Upper A)" });
     nameInput.value = this.name;
     nameInput.addEventListener("input", () => (this.name = nameInput.value));
+
+    if (!this.existing) this.renderPresets(contentEl, nameInput);
 
     this.rowsEl = contentEl.createDiv({ cls: "brewin-fitness-rows" });
     this.renderRows();
@@ -88,7 +122,7 @@ export class RoutineModal extends Modal {
       new ExercisePicker(this.app, this.plugin.exercisesByRecency(), (ex) => {
         row.exercise = ex.name;
         this.renderRows(); // measurement type may change which fields show
-      }).open()
+      }, undefined, this.plugin.kitChoice()).open()
     );
 
     const type = this.measurementOf(row.exercise);

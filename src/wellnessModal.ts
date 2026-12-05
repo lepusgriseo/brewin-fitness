@@ -26,20 +26,49 @@ const FIELDS: [string, string, string?][] = [
  * fallback for when `garmin-sync` can't reach Garmin. Only the fields you fill in
  * are written; the rest of the note is untouched.
  */
+/** Weight, body fat and tape measurements, for "Log body measurements". */
+export const BODY_FIELDS: [string, string, string?][] = [
+  ["weight_kg", "Weight (kg)", "e.g. 74.3"],
+  ["body_fat_pct", "Body fat %"],
+  ["waist_cm", "Waist (cm)", "at the navel"],
+  ["chest_cm", "Chest (cm)"],
+  ["hips_cm", "Hips (cm)"],
+  ["arm_cm", "Arm (cm)", "flexed"],
+  ["thigh_cm", "Thigh (cm)"],
+];
+
+export interface WellnessForm {
+  title: string;
+  intro: (folder: string) => string;
+  fields: [string, string, string?][];
+}
+
+const WELLNESS_FORM: WellnessForm = {
+  title: "Log today's wellness",
+  intro: (folder) => `Writes into ${folder}/<date>.md — leave a field blank to skip it. A later Garmin sync overwrites these.`,
+  fields: FIELDS,
+};
+
+export const BODY_FORM: WellnessForm = {
+  title: "Log body measurements",
+  intro: (folder) => `Writes into ${folder}/<date>.md — fill in what you measured, leave the rest. Progression → Body charts them beside your training volume.`,
+  fields: BODY_FIELDS,
+};
+
 export class WellnessModal extends Modal {
   private date = todayISO();
   private values: Record<string, string> = {};
 
-  constructor(app: App, private settings: BrewinFitnessSettings, private onSaved: () => void) {
+  constructor(app: App, private settings: BrewinFitnessSettings, private onSaved: () => void, private form: WellnessForm = WELLNESS_FORM) {
     super(app);
   }
 
   onOpen(): void {
     const { contentEl } = this;
-    contentEl.createEl("h3", { text: "Log today's wellness" });
+    contentEl.createEl("h3", { text: this.form.title });
     contentEl.createEl("p", {
       cls: "setting-item-description",
-      text: `Writes into ${this.settings.dayNotesFolder}/<date>.md — leave a field blank to skip it. A later Garmin sync overwrites these.`,
+      text: this.form.intro(this.settings.dayNotesFolder),
     });
 
     new Setting(contentEl).setName("Date").addText((t) => {
@@ -47,9 +76,10 @@ export class WellnessModal extends Modal {
       t.setValue(this.date).onChange((v) => (this.date = v || todayISO()));
     });
 
-    for (const [key, label, placeholder] of FIELDS) {
+    for (const [key, label, placeholder] of this.form.fields) {
       new Setting(contentEl).setName(label).addText((t) => {
         t.inputEl.type = "number";
+        t.inputEl.inputMode = "decimal";
         t.setPlaceholder(placeholder ?? "").onChange((v) => (this.values[key] = v.trim()));
       });
     }
@@ -65,7 +95,7 @@ export class WellnessModal extends Modal {
       return;
     }
     const metrics: Record<string, number> = {};
-    for (const [key] of FIELDS) {
+    for (const [key] of this.form.fields) {
       const raw = this.values[key];
       if (raw === undefined || raw === "") continue;
       const n = Number(raw);
@@ -76,7 +106,7 @@ export class WellnessModal extends Modal {
       return;
     }
     await upsertDayMetrics(this.app, this.settings.dayNotesFolder, this.date, metrics, this.settings.dayNoteTemplate);
-    new Notice(`Wellness saved for ${this.date} (${Object.keys(metrics).length} fields)`);
+    new Notice(`${this.form === WELLNESS_FORM ? "Wellness" : "Measurements"} saved for ${this.date} (${Object.keys(metrics).length} fields)`);
     this.onSaved();
     this.close();
   }

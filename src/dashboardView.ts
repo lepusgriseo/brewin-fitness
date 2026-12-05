@@ -20,6 +20,11 @@ import { Activity } from "./activity";
 import { renderBarChart } from "./charts";
 import { ActivityModal } from "./activityModal";
 import { runAsync } from "./runAsync";
+import { IntroCounts, introSteps, nextIntroStep } from "./intro";
+import { deloadCheck, slotIn } from "./deload";
+import { ExerciseModal } from "./exerciseModal";
+import { RoutineModal } from "./routineModal";
+import { PlanModal } from "./planModal";
 
 export const FITNESS_DASHBOARD_VIEW_TYPE = "brewin-fitness-dashboard";
 
@@ -54,14 +59,16 @@ export class DashboardView extends ItemView {
     // One scan of the sessions per render; every section below reads from it.
     this.sessions = this.plugin.sessions.getSessions();
     this.renderToolbar(root);
+    this.renderGettingStarted(root);
     this.renderToday(root, today);
-    this.renderDaily(root, today);
-    this.renderCooldown(root, today);
+    if (this.plugin.settings.dailyOn) this.renderDaily(root, today);
+    if (this.plugin.settings.cooldownOn) this.renderCooldown(root, today);
     if (this.plugin.settings.tallyCard) this.renderTally(root);
+    if (this.plugin.settings.deloadHints) this.renderDeload(root, today);
     this.renderWeek(root, today);
     this.renderBenchmarks(root, today);
     this.renderRecent(root);
-    this.renderActivities(root, today);
+    if (this.plugin.settings.garminOn) this.renderActivities(root, today);
     root.scrollTop = scroll;
   }
 
@@ -79,6 +86,87 @@ export class DashboardView extends ItemView {
     };
     icon("line-chart", "Progression", () => void this.plugin.activateProgression());
     icon("library", "Library: exercises, routines, plans", () => void this.plugin.activateLibrary());
+  }
+
+  /**
+   * First use: the four things Fitness is made of, explained top-down (plan → routine → exercise →
+   * session), each ticked once there is one, with a button on the one to make next (bottom-up: an
+   * exercise before a routine can list it). Gone once there's one of each, or hidden in settings.
+   */
+  private renderGettingStarted(root: HTMLElement): void {
+    if (!this.plugin.settings.gettingStarted) return;
+    const counts: IntroCounts = {
+      plans: this.plugin.plans.getPlans().length,
+      routines: this.plugin.routines.getRoutines().length,
+      exercises: this.plugin.exercises.getExercises().length,
+      sessions: this.sessions.length,
+    };
+    const next = nextIntroStep(counts);
+    if (!next) return;
+    const card = root.createDiv({ cls: "brewin-fitness-intro" });
+    const head = card.createDiv({ cls: "brewin-fitness-intro-head" });
+    head.createDiv({ cls: "brewin-fitness-section-header", text: "Getting started" });
+    const hide = head.createEl("button", { cls: "clickable-icon brewin-fitness-intro-hide" });
+    setIcon(hide, "x");
+    hide.setAttr("aria-label", "Hide the getting started card (it can come back in settings)");
+    hide.addEventListener("click", () => runAsync(async () => {
+      this.plugin.settings.gettingStarted = false;
+      await this.plugin.saveSettings();
+      this.render();
+    }));
+    card.createDiv({ cls: "brewin-fitness-hint", text: "A plan puts routines on days; a routine is a list of exercises; a session is one workout as you did it." });
+    const list = card.createEl("ol", { cls: "brewin-fitness-intro-list" });
+    const refresh = () => this.plugin.refreshViews();
+    const make: Record<string, () => void> = {
+      exercise: () => new ExerciseModal(this.app, this.plugin.exercises, this.plugin.settings, refresh).open(),
+      routine: () => new RoutineModal(this.app, this.plugin, refresh).open(),
+      plan: () => new PlanModal(this.app, this.plugin, refresh).open(),
+      session: () => this.plugin.startSessionFlow(),
+    };
+    for (const step of introSteps(counts)) {
+      const done = step.count > 0;
+      const li = list.createEl("li", { cls: "brewin-fitness-intro-step" + (done ? " is-done" : "") + (step.kind === next ? " is-next" : "") });
+      const mark = li.createSpan({ cls: "brewin-fitness-intro-mark", attr: { "aria-hidden": "true" } });
+      if (done) setIcon(mark, "check");
+      const body = li.createDiv({ cls: "brewin-fitness-intro-body" });
+      const title = body.createDiv({ cls: "brewin-fitness-intro-title" });
+      title.createSpan({ text: step.title });
+      title.createSpan({ cls: "brewin-fitness-intro-count", text: done ? ` · ${step.count}` : " · none yet" });
+      body.createDiv({ cls: "brewin-fitness-intro-what", text: step.what });
+      if (step.kind === next) {
+        const b = body.createEl("button", { cls: "mod-cta brewin-fitness-intro-btn", text: step.action });
+        b.addEventListener("click", make[step.kind]);
+      }
+    }
+    if (next === "plan") card.createDiv({ cls: "brewin-fitness-hint", text: "A plan is optional: Start runs any routine, or a session with no routine at all." });
+  }
+
+  /**
+   * A lighter week, suggested when the last two weeks' missed reps or RPE have climbed. "Not this
+   * week" hides it until the next week starts (kept per device).
+   */
+  private renderDeload(root: HTMLElement, today: string): void {
+    const weekStart = formatISO(weekDates(parseISO(today)!, this.plugin.settings.firstDayOfWeek)[0]);
+    const KEY = "brewin-fitness-deload-hidden";
+    if (this.app.loadLocalStorage(KEY) === weekStart) return;
+    const routines = new Map(this.plugin.routines.getRoutines().map((r) => [r.name.toLowerCase(), r]));
+    const check = deloadCheck(this.sessions, (s, ex) => slotIn(routines.get((s.routine ?? "").toLowerCase())?.exercises, ex), today);
+    if (!check.suggest) return;
+    const card = root.createDiv({ cls: "brewin-fitness-deload" });
+    const head = card.createDiv({ cls: "brewin-fitness-deload-head" });
+    setIcon(head.createSpan({ cls: "brewin-fitness-deload-icon" }), "battery-low");
+    head.createSpan({ cls: "brewin-fitness-deload-title", text: "Time for a lighter week?" });
+    for (const r of check.reasons) card.createDiv({ cls: "brewin-fitness-deload-reason", text: r });
+    if (check.stalling.length) card.createDiv({ cls: "brewin-fitness-hint", text: `Falling short most: ${check.stalling.join(", ")}.` });
+    card.createDiv({
+      cls: "brewin-fitness-deload-plan",
+      text: "A deload: the same routines for a week with about half the sets and 10% less weight, then carry on where you left off.",
+    });
+    const hide = card.createEl("button", { cls: "brewin-fitness-deload-hide", text: "Not this week" });
+    hide.addEventListener("click", () => {
+      this.app.saveLocalStorage(KEY, weekStart);
+      this.render();
+    });
   }
 
   /**

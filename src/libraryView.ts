@@ -93,7 +93,7 @@ export class LibraryView extends ItemView {
 
   private renderExercises(root: HTMLElement): void {
     const all = this.plugin.exercises.getExercises();
-    if (!all.length) return void root.createDiv({ cls: "brewin-fitness-empty", text: "No exercises yet." });
+    if (!all.length) return void root.createDiv({ cls: "brewin-fitness-empty", text: "No exercises yet. An exercise is one movement and how it's measured (weight × reps, reps, a hold, a distance); routines and sessions are built from them. ＋ makes one." });
     const items = all.filter((ex) => this.matches(ex.name, ex.muscleGroup, ex.equipment, ex.exerciseType));
     if (!items.length) return void root.createDiv({ cls: "brewin-fitness-empty", text: "Nothing matches." });
     const list = root.createDiv({ cls: "brewin-fitness-list" });
@@ -110,7 +110,7 @@ export class LibraryView extends ItemView {
 
   private renderRoutines(root: HTMLElement): void {
     const all = this.plugin.routines.getRoutines();
-    if (!all.length) return void root.createDiv({ cls: "brewin-fitness-empty", text: "No routines yet." });
+    if (!all.length) return void root.createDiv({ cls: "brewin-fitness-empty", text: "No routines yet. A routine is a workout to repeat: exercises in order with sets, reps and rest. A session started from it shows last time's numbers. ＋ makes one." });
     const items = all.filter((r) => this.matches(r.name, ...r.exercises.map((e) => e.exercise)));
     if (!items.length) return void root.createDiv({ cls: "brewin-fitness-empty", text: "Nothing matches." });
     const list = root.createDiv({ cls: "brewin-fitness-list" });
@@ -127,7 +127,7 @@ export class LibraryView extends ItemView {
 
   private renderPlans(root: HTMLElement): void {
     const all = this.plugin.plans.getPlans();
-    if (!all.length) return void root.createDiv({ cls: "brewin-fitness-empty", text: "No plans yet." });
+    if (!all.length) return void root.createDiv({ cls: "brewin-fitness-empty", text: "No plans yet. A plan puts a routine on each training day, so Today knows what's on. It's optional: Start runs any routine. ＋ makes one." });
     const items = all.filter((p) => this.matches(p.name));
     if (!items.length) return void root.createDiv({ cls: "brewin-fitness-empty", text: "Nothing matches." });
     const list = root.createDiv({ cls: "brewin-fitness-list" });

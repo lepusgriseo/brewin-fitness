@@ -1,7 +1,7 @@
 {
   "id": "brewin-fitness",
   "name": "Brewin Fitness",
-  "version": "1.11.0",
+  "version": "1.12.0",
   "minAppVersion": "1.13.0",
   "description": "Plan and log your training from your phone: plans and routines, an exercise catalog, set logging with last-time targets and a rest timer, a daily workout that climbs progression ladders, a guided cool-down, and progress charts.",
   "author": "lepusalbus",

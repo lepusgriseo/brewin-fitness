@@ -66,6 +66,8 @@ export interface LadderState {
   ready: boolean;
   /** The best set the last time this step was done, in the bar's field. */
   last: number | null;
+  /** How many sets reached the bar the last time this step was done; null when it hasn't been. */
+  lastCleared: number | null;
 }
 
 /**
@@ -109,6 +111,7 @@ export function ladderState(
     streak,
     ready: !!next && streak >= SESSIONS_TO_MOVE_UP,
     last: values.length ? Math.max(...values) : null,
+    lastCleared: lastSession && bar ? values.filter((v) => v >= bar.value).length : null,
   };
 }
 
@@ -117,7 +120,11 @@ export function formatBar(bar: StepBar): string {
   return bar.field === "duration" ? formatClock(bar.value) : String(bar.value);
 }
 
-/** One line for the session logger and the daily card: where you are and what moves you on. */
+/**
+ * One line for the session logger and the daily card: where you are, and in plain words what is left
+ * before the next step: "Step 2 of 4 · 1 more session of 2 × 15 reps → Push-up". When the last
+ * session fell short, it says how close it came ("last time 1 of 2 sets got there").
+ */
 export function ladderLine(state: LadderState, targetSets: number | null): string {
   const n = state.rungs.length;
   if (state.index < 0) return `Not on its ladder · ${n} steps to choose from`;
@@ -126,9 +133,12 @@ export function ladderLine(state: LadderState, targetSets: number | null): strin
   if (state.ready) return `${step} · ready for ${state.next}`;
   if (!state.bar) return `${step} · next: ${state.next}`;
   const sets = Math.max(1, targetSets ?? 1);
-  const goal = `${sets > 1 ? `${sets} × ` : ""}${formatBar(state.bar)}${state.bar.field === "duration" ? " held" : ""}`;
-  const times = SESSIONS_TO_MOVE_UP === 2 ? "twice" : `${SESSIONS_TO_MOVE_UP} times`;
-  return `${step} · ${goal} ${times} running → ${state.next} · ${state.streak}/${SESSIONS_TO_MOVE_UP}`;
+  const unit = state.bar.field === "duration" ? " held" : state.bar.value === 1 ? " rep" : " reps";
+  const goal = `${sets > 1 ? `${sets} × ` : ""}${formatBar(state.bar)}${unit}`;
+  const left = Math.max(1, SESSIONS_TO_MOVE_UP - state.streak);
+  const more = state.streak > 0 ? `${left} more session${left === 1 ? "" : "s"}` : `${left} session${left === 1 ? "" : "s"} in a row`;
+  const short = state.streak === 0 && state.lastCleared !== null ? ` · last time ${state.lastCleared} of ${sets} set${sets === 1 ? "" : "s"} got there` : "";
+  return `${step} · ${more} of ${goal} → ${state.next}${short}`;
 }
 
 /**

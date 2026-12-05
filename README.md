@@ -52,6 +52,36 @@ every set you actually logged — as notes, with the charts drawn from them.
     target_reps: "8-15"
     ladder: ["[[Push-up]]", "[[Diamond Push-up]]", "[[Archer Push-up]]"]
   ```
+- **In the logger** (1.12): under each barbell set, what to load on each side for its weight
+  (Settings → *Logging*: bar weight and the plates you have). Logging a set or finishing a session
+  shows **Undo** for a few seconds. On a phone, swipe left or right to move between exercises; the
+  rest timer stays in the bar at the bottom wherever you are. A ★ *New PB* badge shows when a set
+  beats the exercise's best, and a ladder slot says what it needs to move up ("1 more session of
+  2 × 15 reps → Archer Push-up").
+- **Pictures and links per exercise.** `media:` on an exercise note (or *Pictures and links* in the
+  exercise window), one per line: a picture or GIF in the vault (`[[Push-up.gif]]`) is shown under
+  *How it's done* in the logger and in the cool-down player; a web address is a link, never fetched.
+- **Equipment kits.** Adding an exercise offers *All · Home · Gym · Travel* chips that show only what
+  the kit allows (Settings → *Logging* → *Equipment kits*, one per line: `Home: Bodyweight, Dumbbell`).
+  The choice is kept per device. Exercises with no equipment set are always shown.
+- **Routine presets.** *New routine* can start from Strength 5×5, Hypertrophy full body or
+  Calisthenics foundation, filled with your library's own exercises (each slot tries a few names;
+  any it can't find is left out and named).
+- **Deload suggestions.** When, over the last two weeks, 30% or more of the sets with a rep target
+  fall short of it and more than before, or the average RPE reaches 8.5 and climbs, the dashboard
+  suggests a lighter week, says why and names the lifts falling short. *Not this week* hides it.
+- **Body weight and measurements.** *Log body measurements* writes weight, body fat and tape
+  measurements (`waist_cm`, `chest_cm`, `hips_cm`, `arm_cm`, `thigh_cm`) into the day note.
+  Progression → *Body* charts the chosen one by week with training volume underneath, the two charts
+  lined up week for week, each with its own axis.
+- **Records.** Progression → *Records*: every exercise's bests (top weight, estimated 1RM, reps,
+  hold, distance, pace), the newest record first, ★ for one set in the last 7 days; tap a row for
+  its chart.
+- **First use.** Until there's a plan, a routine, an exercise and a session, the dashboard explains
+  the four and offers to make the next; the library's empty tabs say what goes in them.
+- **Settings as pages**, as in the Planner: General (folders, units, logging, vocabularies, backlog)
+  and a page per feature (Daily workout, Tally, Cool-down, Garmin) whose switch takes the feature's
+  card, commands and buttons away; its notes are kept.
 - **Progression charts** drawn as inline SVG from the logged sets — no chart library, no network, and
   they render the same on mobile.
 - **A library view** for editing exercises, routines and plans without hand-writing frontmatter, with
@@ -95,6 +125,14 @@ waking hours and card, and the cool-down (offered or not, its length, the defaul
 
 Fitness reads only its own folders (plans, routines, exercises, sessions, activities, the day notes
 and the shared backlog folder), by walking them; it never lists the rest of the vault.
+
+## Network use
+
+None. Fitness makes no network requests: charts are drawn from your notes, the chime is made on the
+device, and the cool-down's spoken cues use only voices installed on the device (`localService`).
+Online voices, such as Chrome's "Google …" ones, send the text to a server to be spoken, so they
+are never chosen; with no on-device voice the cues stay silent and the chime still marks each step.
+Garmin data arrives only through notes written by a separate importer.
 
 ## Installing
 

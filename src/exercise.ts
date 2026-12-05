@@ -1,5 +1,6 @@
 // Pure Exercise <-> frontmatter mapping. No Obsidian imports so it is unit-testable.
 
+import { parseMedia } from "./media";
 import { coerceISO } from "./dates";
 import { Exercise, Mechanics, MeasurementType } from "./types";
 
@@ -40,6 +41,7 @@ export function exerciseFromFrontmatter(fm: Record<string, unknown>, path: strin
     exerciseType: asStr(fm.exercise_type),
     perSide: fm.per_side === true || /^(true|yes)$/i.test(asStr(fm.per_side)),
     holdSec: positiveSeconds(fm.hold_seconds),
+    media: parseMedia(fm.media),
     created: coerceISO(fm.created),
     modified: coerceISO(fm.modified),
   };
@@ -59,6 +61,8 @@ export function applyExerciseToFrontmatter(fm: Record<string, unknown>, ex: Exer
   else delete fm.per_side;
   if (ex.holdSec != null) fm.hold_seconds = ex.holdSec;
   else delete fm.hold_seconds;
+  if (ex.media.length) fm.media = ex.media;
+  else delete fm.media;
 }
 
 /** The exercise type that marks a stretch: only these go into a cool-down. */

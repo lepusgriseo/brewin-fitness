@@ -65,6 +65,8 @@ export interface PlayerHost {
   sound(): boolean;
   vibrate(): boolean;
   speak(): boolean;
+  /** Draw the stretch's picture, if it has one, into `el`. */
+  showMedia?(el: HTMLElement, exercise: string): void;
   /** Something more was held: save it, so closing the app keeps it. */
   onProgress(entries: CooldownEntry[]): void;
   /** The cool-down is over, run to the end or ended early. */
@@ -206,6 +208,7 @@ export class CooldownPlayer {
     const player = root.createDiv({ cls: "brewin-fitness-player" + (seg.kind === "hold" ? " is-holding" : "") + (this.clock.paused ? " is-paused" : "") });
     player.createDiv({ cls: "brewin-fitness-player-count", text: `Cool-down · ${seg.step + 1} of ${this.steps.length}` });
     player.createDiv({ cls: "brewin-fitness-player-name", text: step.exercise });
+    this.host.showMedia?.(player.createDiv({ cls: "brewin-fitness-player-media" }), step.exercise);
     player.createDiv({ cls: "brewin-fitness-player-what", text: this.headline(seg) });
     this.timeEl = player.createDiv({ cls: "brewin-fitness-player-time", text: formatClock(pos.remaining) });
     this.timeEl.setAttr("role", "timer");

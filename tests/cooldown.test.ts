@@ -6,7 +6,7 @@ import { Exercise, LoggedSet, MeasurementType, Session } from "../src/types";
 
 const ex = (name: string, muscle: string, secondary: string[] = [], o: Partial<Exercise> = {}): Exercise => ({
   path: `${name}.md`, name, measurementType: "bodyweight-reps" as MeasurementType, muscleGroup: muscle, secondaryMuscles: secondary,
-  equipment: "Bodyweight", mechanics: null, exerciseType: "Calisthenics", perSide: false, holdSec: null, created: null, modified: null, ...o,
+  equipment: "Bodyweight", mechanics: null, exerciseType: "Calisthenics", perSide: false, holdSec: null, media: [], created: null, modified: null, ...o,
 });
 const stretch = (name: string, muscle: string, secondary: string[] = [], o: Partial<Exercise> = {}) =>
   ex(name, muscle, secondary, { exerciseType: "Stretch", measurementType: "timed-hold", ...o });

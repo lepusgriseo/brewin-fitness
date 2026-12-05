@@ -1651,3 +1651,102 @@ body.is-phone .brewin-fitness-row .brewin-fitness-row-fields {
   order: 2;
   flex: 1 1 100%;
 }
+
+/* ── Progression · Records board ───────────────────────────────────────────── */
+.brewin-fitness-records-sum { color: var(--text-muted); font-size: var(--font-ui-smaller); margin: 2px 0 8px; }
+.brewin-fitness-progression .brewin-fitness-records-search { margin-bottom: 10px; }
+.brewin-fitness-records { display: flex; flex-direction: column; gap: 8px; }
+.brewin-fitness-record-row {
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  padding: 8px 10px;
+  cursor: pointer;
+}
+.brewin-fitness-record-row:hover { background: var(--background-modifier-hover); }
+.brewin-fitness-record-row:focus-visible { outline: 2px solid var(--interactive-accent); outline-offset: 1px; }
+.brewin-fitness-record-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 6px; }
+.brewin-fitness-record-name { font-weight: 600; }
+.brewin-fitness-record-new { font-size: var(--font-ui-smaller); color: var(--interactive-accent); font-weight: 600; }
+.brewin-fitness-record-chips { display: flex; flex-direction: column; gap: 4px; }
+.brewin-fitness-pr-chip.is-new .brewin-fitness-pr-val { color: var(--interactive-accent); }
+.brewin-fitness-tabs { flex-wrap: wrap; }
+body.is-phone .brewin-fitness-record-row { min-height: 44px; }
+
+/* ── Logger · a quiet badge when a set beats the all-time best ─────────────── */
+.brewin-fitness-new-pb {
+  font-size: var(--font-ui-smaller);
+  font-weight: 600;
+  color: var(--interactive-accent);
+  border: 1px solid var(--interactive-accent);
+  border-radius: 999px;
+  padding: 0 8px;
+}
+.brewin-fitness-new-pb.is-hidden { display: none; }
+
+/* ── Logger · plate calculator ─────────────────────────────────────────────── */
+.brewin-fitness-plates { font-size: var(--font-ui-smaller); color: var(--text-muted); font-variant-numeric: tabular-nums; margin-top: 2px; }
+.brewin-fitness-plates:empty { display: none; }
+.brewin-fitness-plates.is-suggested { color: var(--text-faint); }
+
+/* ── Exercise picker · equipment kit chips ─────────────────────────────────── */
+.brewin-fitness-kit-row { display: flex; flex-wrap: wrap; gap: 6px; padding: 6px 12px 8px; border-bottom: 1px solid var(--background-modifier-border); }
+.brewin-fitness-kit-row .brewin-fitness-kit-chip { border-radius: 999px; padding: 2px 12px; min-height: 28px; font-size: var(--font-ui-small); background: var(--background-secondary); color: var(--text-normal); box-shadow: none; }
+.brewin-fitness-kit-row .brewin-fitness-kit-chip.is-on { background: var(--interactive-accent); color: var(--text-on-accent); }
+body.is-phone .brewin-fitness-kit-row .brewin-fitness-kit-chip { min-height: 44px; padding: 0 16px; }
+
+/* ── Dashboard · getting started ───────────────────────────────────────────── */
+.brewin-fitness-intro { border: 1px solid var(--interactive-accent); border-radius: var(--radius-m); padding: 10px 12px; margin-bottom: 12px; }
+.brewin-fitness-intro-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.brewin-fitness-intro-list { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.brewin-fitness-intro-step { display: flex; gap: 10px; align-items: flex-start; }
+.brewin-fitness-intro-mark { flex: none; width: 20px; height: 20px; margin-top: 1px; border: 1.5px solid var(--text-faint); border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; }
+.brewin-fitness-intro-mark svg { width: 14px; height: 14px; }
+.brewin-fitness-intro-step.is-done .brewin-fitness-intro-mark { border-color: var(--interactive-accent); background: var(--interactive-accent); color: var(--text-on-accent); }
+.brewin-fitness-intro-step.is-next .brewin-fitness-intro-mark { border-color: var(--interactive-accent); }
+.brewin-fitness-intro-title { font-weight: var(--font-semibold); }
+.brewin-fitness-intro-step.is-done .brewin-fitness-intro-title { color: var(--text-muted); }
+.brewin-fitness-intro-count { font-weight: normal; color: var(--text-faint); font-size: var(--font-ui-smaller); }
+.brewin-fitness-intro-what { color: var(--text-muted); font-size: var(--font-ui-small); }
+.brewin-fitness-intro-btn { margin-top: 6px; }
+body.is-phone .brewin-fitness-intro-btn, body.is-phone .brewin-fitness-intro-hide { min-height: 44px; min-width: 44px; }
+
+/* ── Routine window · presets ──────────────────────────────────────────────── */
+.brewin-fitness-presets { margin: 8px 0 12px; }
+.brewin-fitness-presets-label { font-size: var(--font-ui-small); color: var(--text-muted); margin-bottom: 4px; }
+.brewin-fitness-presets-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 4px; }
+.brewin-fitness-presets-row .brewin-fitness-preset-chip { border-radius: 999px; padding: 2px 12px; min-height: 30px; font-size: var(--font-ui-small); box-shadow: none; background: var(--background-secondary); color: var(--text-normal); }
+.brewin-fitness-presets-row .brewin-fitness-preset-chip.is-on { background: var(--interactive-accent); color: var(--text-on-accent); }
+body.is-phone .brewin-fitness-presets-row .brewin-fitness-preset-chip { min-height: 44px; padding: 0 16px; }
+
+/* ── Dashboard · deload suggestion ─────────────────────────────────────────── */
+.brewin-fitness-deload { border: 1px solid var(--color-orange); border-radius: var(--radius-m); padding: 10px 12px; margin-bottom: 12px; display: flex; flex-direction: column; gap: 4px; }
+.brewin-fitness-deload-head { display: flex; align-items: center; gap: 8px; font-weight: var(--font-semibold); }
+.brewin-fitness-deload-icon { color: var(--color-orange); display: inline-flex; }
+.brewin-fitness-deload-reason, .brewin-fitness-deload-plan { font-size: var(--font-ui-small); }
+.brewin-fitness-deload-plan { color: var(--text-muted); }
+.brewin-fitness-deload-hide { align-self: flex-start; margin-top: 4px; }
+body.is-phone .brewin-fitness-deload-hide { min-height: 44px; }
+
+/* ── Exercise pictures and links (logger + cool-down player) ───────────────── */
+.brewin-fitness-media { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin: 4px 0 8px; }
+.brewin-fitness-media-img { max-width: min(100%, 360px); max-height: 260px; border-radius: var(--radius-s); object-fit: contain; }
+.brewin-fitness-media-link { display: inline-flex; align-items: center; gap: 6px; font-size: var(--font-ui-small); }
+.brewin-fitness-media-link svg { width: 14px; height: 14px; }
+.brewin-fitness-media-toggle { display: inline-flex; align-items: center; gap: 6px; margin: 2px 12px 4px; }
+/* In a card, in line with its target and ladder lines. */
+.brewin-fitness-ex > .brewin-fitness-media { padding: 0 12px; }
+.brewin-fitness-media-toggle svg { width: 14px; height: 14px; }
+.brewin-fitness-player-media:empty { display: none; }
+.brewin-fitness-player-media .brewin-fitness-media { align-items: center; margin: 6px 0; }
+.brewin-fitness-player-media .brewin-fitness-media-img { max-height: 30vh; }
+body.is-phone .brewin-fitness-media-toggle, body.is-phone .brewin-fitness-media-link { min-height: 44px; }
+
+/* ── Progression · Body ────────────────────────────────────────────────────── */
+.brewin-fitness-body-bar { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.brewin-fitness-body-chips { display: flex; flex-wrap: wrap; gap: 6px; flex: 1; }
+.brewin-fitness-body-chips .brewin-fitness-body-chip { border-radius: 999px; padding: 2px 12px; min-height: 30px; font-size: var(--font-ui-small); box-shadow: none; background: var(--background-secondary); color: var(--text-normal); }
+.brewin-fitness-body-chips .brewin-fitness-body-chip.is-on { background: var(--interactive-accent); color: var(--text-on-accent); }
+.brewin-fitness-body-log { display: inline-flex; align-items: center; gap: 4px; }
+.brewin-fitness-body-log svg { width: 14px; height: 14px; }
+body.is-phone .brewin-fitness-body-chips .brewin-fitness-body-chip, body.is-phone .brewin-fitness-body-log { min-height: 44px; }
+.brewin-fitness-intro-head .brewin-fitness-section-header { margin: 0; }

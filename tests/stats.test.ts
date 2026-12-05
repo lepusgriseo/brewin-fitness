@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { personalRecords, sessionVolume, planAdherence, trainingDaysPerWeek, missedSessionsInWindow } from "../src/stats";
+import { personalRecords, recordBoard, sessionVolume, planAdherence, trainingDaysPerWeek, missedSessionsInWindow } from "../src/stats";
 import { emptySchedule } from "../src/schedule";
 import { LoggedSet, Plan, Session } from "../src/types";
 
@@ -92,4 +92,17 @@ test("personalRecords: tally sets are not best efforts", () => {
   const tally: Session = { ...sess("2026-10-06", [s("Squat", { reps: 15 })]), kind: "tally", routine: null };
   const prs = personalRecords([sess("2026-10-01", [s("Squat", { reps: 12 })]), tally], "Squat");
   assert.deepEqual(prs.map((p) => [p.dateISO, p.value]), [["2026-10-01", 12]]);
+});
+
+test("recordBoard: each exercise's bests, newest record first, tally sets left out", () => {
+  const rows = recordBoard([
+    sess("2026-07-01", [s("Bench", { reps: 5, weight: 60 }), s("Pullup", { reps: 8 })]),
+    sess("2026-07-08", [s("Bench", { reps: 3, weight: 70 }), s("Plank", { duration: 60 })]),
+    sess("2026-07-15", [s("Pullup", { reps: 10 })]),
+    { ...sess("2026-07-20", [s("Pullup", { reps: 30 })]), kind: "tally" },
+  ]);
+  assert.deepEqual(rows.map((r) => [r.exercise, r.latest]), [["Pullup", "2026-07-15"], ["Bench", "2026-07-08"], ["Plank", "2026-07-08"]]);
+  assert.deepEqual(rows[1].records.map((r) => [r.kind, r.value]), [["weight", 70], ["e1rm", 77]]);
+  assert.deepEqual(rows[0].records.map((r) => [r.kind, r.value, r.dateISO]), [["reps", 10, "2026-07-15"]]);
+  assert.deepEqual(recordBoard([]), []);
 });

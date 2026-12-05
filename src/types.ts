@@ -43,6 +43,8 @@ export interface Exercise {
   perSide: boolean;
   /** How long a stretch is held (per side), from `hold_seconds`. Null: the setting's default. */
   holdSec: number | null;
+  /** Pictures/GIFs in the vault and web links showing how it's done, from `media`. Empty when none. */
+  media: string[];
   created: string | null;
   modified: string | null;
 }

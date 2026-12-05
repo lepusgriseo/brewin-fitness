@@ -42,3 +42,15 @@ test("progress runs from 0 to 1", () => {
   assert.equal(c.fraction(50_000), 0.5);
   assert.equal(c.fraction(150_000), 1);
 });
+
+test("pickLocalVoice: on-device only, the device's language first, null with no local voice", async () => {
+  const { pickLocalVoice } = await import("../src/restTimer");
+  const v = (name: string, lang: string, localService: boolean, isDefault = false) => ({ name, lang, localService, default: isDefault });
+  const voices = [v("Google UK English", "en-GB", false, true), v("Daniel", "en-GB", true), v("Samantha", "en-US", true, true), v("Monica", "es-ES", true)];
+  assert.equal(pickLocalVoice(voices, "en-GB")?.name, "Daniel");
+  assert.equal(pickLocalVoice(voices, "en-AU")?.name, "Samantha");
+  assert.equal(pickLocalVoice(voices, "es")?.name, "Monica");
+  assert.equal(pickLocalVoice(voices, "fr-FR")?.name, "Samantha");
+  assert.equal(pickLocalVoice([v("Google US English", "en-US", false, true)], "en-US"), null);
+  assert.equal(pickLocalVoice([], "en"), null);
+});

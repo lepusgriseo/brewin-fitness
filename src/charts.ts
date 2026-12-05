@@ -18,6 +18,8 @@ export interface ChartOpts {
   yFormat?: (n: number) => string;
   xFormat?: (n: number) => string;
   onPointClick?: (p: ChartPoint) => void;
+  /** A line chart's x range, when it must line up with another chart (else its points' own range). */
+  xDomain?: [number, number];
 }
 
 /** Every chart uses this unless a caller has a real reason not to — see renderLineChart/renderBarChart. */
@@ -81,7 +83,7 @@ export function renderLineChart(parent: HTMLElement, series: ChartSeries, opts: 
   const svg = makeSvg(parent, width, height);
   const xs = pts.map((p) => p.x);
   const ys = pts.map((p) => p.y);
-  const xDomain: [number, number] = xs.length > 1 ? [Math.min(...xs), Math.max(...xs)] : [xs[0] - 1, xs[0] + 1];
+  const xDomain: [number, number] = opts.xDomain ?? (xs.length > 1 ? [Math.min(...xs), Math.max(...xs)] : [xs[0] - 1, xs[0] + 1]);
   // Dynamic per-chart: the Y-axis always fits *this* series' own values, whatever the height.
   const yDomain = yDomainFor(ys, opts.includeZero ?? false);
 
@@ -108,6 +110,13 @@ export function renderLineChart(parent: HTMLElement, series: ChartSeries, opts: 
   // x endpoints
   const ib = innerBox(box);
   const fmtX = opts.xFormat ?? ((n) => pts.find((p) => p.x === n)?.label ?? "");
+  if (opts.xDomain) {
+    // A range set from outside: the points don't reach the edges, so each label sits under its point.
+    const at = scaleLinear(xDomain, [ib.x0, ib.x1]);
+    addXLabel(svg, at(xs[0]), height - 8, fmtX(xs[0]), "middle");
+    if (xs.length > 1 && at(xs[xs.length - 1]) - at(xs[0]) > 60) addXLabel(svg, at(xs[xs.length - 1]), height - 8, fmtX(xs[xs.length - 1]), "middle");
+    return;
+  }
   addXLabel(svg, ib.x0, height - 8, fmtX(xs[0]), "start");
   if (xs.length > 1) addXLabel(svg, ib.x1, height - 8, fmtX(xs[xs.length - 1]), "end");
 }
@@ -144,7 +153,7 @@ export function renderBarChart(parent: HTMLElement, series: ChartSeries, opts: C
   if (pts.length > 1) addXLabel(svg, ib.x1, height - 8, fmtX(pts[pts.length - 1].x), "end");
 }
 
-function addXLabel(svg: SVGElement, x: number, y: number, text: string, anchor: "start" | "end"): void {
+function addXLabel(svg: SVGElement, x: number, y: number, text: string, anchor: "start" | "middle" | "end"): void {
   const t = el("text", { x, y, "text-anchor": anchor }, "brewin-fitness-chart-axis");
   t.textContent = text;
   svg.appendChild(t);

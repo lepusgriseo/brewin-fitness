@@ -242,6 +242,17 @@ export function delta(current: number | null, reference: number | null, field?: 
   return current - reference;
 }
 
+/**
+ * Does today's best set beat the best ever (before today)? Not on a first ever session: with nothing
+ * before it, every set is a "record", and the badge would mean nothing.
+ */
+export function isNewBest(todaySets: LoggedSet[], field: BeatField, lower: boolean, best: number | null): boolean {
+  if (best == null) return false;
+  const mine = bestOf(todaySets, field);
+  if (mine == null) return false;
+  return lower ? mine < best : mine > best;
+}
+
 /** Has anything logged today beaten the number to beat? */
 export function beatenToday(todaySets: LoggedSet[], b: Benchmark): boolean {
   const mine = bestOf(todaySets, b.field);

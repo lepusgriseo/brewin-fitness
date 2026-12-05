@@ -80,6 +80,39 @@ export function bestRecords(sessions: Session[], exerciseName: string): Partial<
   return out;
 }
 
+// ── The records board ──────────────────────────────────────────────────────
+
+/** The order a row lists its records in. */
+export const PR_ORDER: PRKind[] = ["weight", "e1rm", "reps", "hold", "distance", "pace"];
+
+export interface RecordRow {
+  exercise: string;
+  /** The best of each kind this exercise has, in PR_ORDER. */
+  records: PR[];
+  /** The date of its most recent record. */
+  latest: string;
+}
+
+/**
+ * Every exercise's records, newest record first (then by name): the board's rows. Tally sets don't
+ * count, as for personalRecords. Names are as the sets write them, first spelling seen.
+ */
+export function recordBoard(sessions: Session[]): RecordRow[] {
+  const names = new Map<string, string>();
+  for (const s of sessions) {
+    if (s.kind === "tally") continue;
+    for (const set of s.sets) if (hasResult(set) && set.exercise && !names.has(set.exercise.toLowerCase())) names.set(set.exercise.toLowerCase(), set.exercise);
+  }
+  const rows: RecordRow[] = [];
+  for (const name of names.values()) {
+    const best = bestRecords(sessions, name);
+    const records = PR_ORDER.map((k) => best[k]).filter((r): r is PR => !!r);
+    if (!records.length) continue;
+    rows.push({ exercise: name, records, latest: records.map((r) => r.dateISO).sort().reverse()[0] });
+  }
+  return rows.sort((a, b) => b.latest.localeCompare(a.latest) || a.exercise.localeCompare(b.exercise));
+}
+
 export interface Adherence {
   scheduled: number;
   completed: number;

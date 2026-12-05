@@ -1,9 +1,12 @@
 import { ladderLine, LadderState, ladderState } from "./ladder";
+import { parsePlates, plateText } from "./plates";
+import { renderMedia } from "./mediaView";
+import { stepTo, swipeDirection } from "./swipe";
 import { ItemView, Menu, Notice, setIcon, TAbstractFile, ViewStateResult, WorkspaceLeaf } from "obsidian";
 import type BrewinFitnessPlugin from "./main";
 import { blankSet } from "./session";
 import { formatSet } from "./setMetrics";
-import { beatenToday, Benchmark, BeatField, benchmarkFor, bestOf, delta, formatBeat, previousSet, value, verdict } from "./comparison";
+import { beatenToday, Benchmark, BeatField, benchmarkFor, bestOf, delta, formatBeat, isNewBest, previousSet, value, verdict } from "./comparison";
 import {
   exerciseProgress,
   fillForDone,
@@ -55,10 +58,15 @@ interface ExCtx {
   bench: Benchmark;
   prevSets: LoggedSet[];
   equipment: string;
+  /** The exercise's pictures and links (its `media`), and its note, for resolving them. */
+  media: string[];
+  exercisePath: string;
   /** A benchmark exercise — never loaded, so it gets no "Add load". */
   isTest: boolean;
   /** Where this slot stands on its ladder of variations, when it has one. */
   ladder: LadderState | null;
+  /** The best ever before today in any routine (bench's best is this routine's), for the new-PB badge. */
+  allTimeBest: number | null;
 }
 
 /**
@@ -103,6 +111,11 @@ export class SessionView extends ItemView {
   // Live-updated elements, so typing never has to rebuild the view (which would close the keyboard).
   private deltaEls = new Map<number, HTMLElement>();
   private chipEls = new Map<string, HTMLElement>();
+  private pbEls = new Map<string, HTMLElement>();
+  /** Set index → its "Each side: …" line, for barbell exercises. */
+  private plateEls = new Map<number, HTMLElement>();
+  /** Exercises whose pictures are unfolded. */
+  private mediaShown = new Set<string>();
   private ctxByName = new Map<string, ExCtx>();
   private progressEl: HTMLElement | null = null;
   private barEl: HTMLElement | null = null;
@@ -151,7 +164,66 @@ export class SessionView extends ItemView {
       this.paintBar();
     });
     this.registerInterval(window.setInterval(() => this.onTick(), 250));
+    this.watchSwipes();
     this.loadSession();
+  }
+
+  /**
+   * Swipe left for the next exercise, right for the previous: the one you're on folds, the next opens
+   * at the top. Not from a box, a button, the bar or the cool-down player, which have their own
+   * gestures; and not a vertical scroll that drifts sideways (swipeDirection).
+   */
+  private watchSwipes(): void {
+    let start: { x: number; y: number; t: number } | null = null;
+    const el = this.contentEl;
+    this.registerDomEvent(el, "touchstart", (e: TouchEvent) => {
+      const t = e.target as HTMLElement | null;
+      start =
+        e.touches.length === 1 && !this.player && !t?.closest("input, textarea, select, button, a, .brewin-fitness-bar, .brewin-fitness-player")
+          ? { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() }
+          : null;
+    }, { passive: true });
+    this.registerDomEvent(el, "touchend", (e: TouchEvent) => {
+      if (!start || !e.changedTouches.length) return;
+      const p = e.changedTouches[0];
+      const dir = swipeDirection(p.clientX - start.x, p.clientY - start.y, Date.now() - start.t);
+      start = null;
+      if (dir) this.swipeTo(dir);
+    }, { passive: true });
+  }
+
+  /**
+   * The exercise being worked on: the first open card still in view (a short session can't scroll a
+   * folded card out of the way), else the card nearest the top.
+   */
+  private currentExercise(): string | null {
+    const top = this.contentEl.getBoundingClientRect().top;
+    const cards = Array.from(this.contentEl.querySelectorAll<HTMLElement>(".brewin-fitness-ex[data-exercise]")).filter(
+      (card) => card.getBoundingClientRect().bottom > top + 40
+    );
+    const open = cards.find((card) => !card.hasClass("is-collapsed"));
+    if (open) return open.dataset.exercise ?? null;
+    let best: string | null = null;
+    let bestDist = Infinity;
+    for (const card of cards) {
+      const d = Math.abs(card.getBoundingClientRect().top - top);
+      if (d < bestDist) {
+        bestDist = d;
+        best = card.dataset.exercise ?? null;
+      }
+    }
+    return best;
+  }
+
+  swipeTo(dir: -1 | 1): void {
+    const names = [...this.ctxByName.keys()];
+    const current = this.currentExercise();
+    const next = stepTo(names, current, dir);
+    if (!next) return;
+    if (current) this.openState.set(current, false);
+    this.openState.set(next, true);
+    this.draw();
+    this.scrollTo(next);
   }
 
   async onClose(): Promise<void> {
@@ -218,6 +290,8 @@ export class SessionView extends ItemView {
     root.removeClass("is-cooling");
     this.deltaEls.clear();
     this.chipEls.clear();
+    this.pbEls.clear();
+    this.plateEls.clear();
     this.ctxByName.clear();
     this.progressEl = null;
     this.barEl = null;
@@ -259,8 +333,11 @@ export class SessionView extends ItemView {
         bench,
         prevSets: bench.lastSets,
         equipment: this.plugin.exercises.getByName(name)?.equipment ?? "",
+        media: this.plugin.exercises.getByName(name)?.media ?? [],
+        exercisePath: this.plugin.exercises.getByName(name)?.path ?? "",
         isTest: (this.plugin.exercises.getByName(name)?.exerciseType ?? "").toLowerCase() === "test",
         ladder: target && session.routine ? ladderState(target, session.routine, withToday, (n) => this.measurementOf(n)) : null,
+        allTimeBest: session.routine ? benchmarkFor(this.history, name, type, target?.targetDistance != null, session.date, refDistance).best : bench.best,
       };
       this.ctxByName.set(name, ctx);
       this.drawExercise(root, ctx);
@@ -325,7 +402,7 @@ export class SessionView extends ItemView {
       line.createSpan({ text: `Cooled down · ${entries.length} ${entries.length === 1 ? "stretch" : "stretches"} · ${formatClock(held)} held` });
       return;
     }
-    if (s.status !== "complete" || s.kind === "tally") return;
+    if (s.status !== "complete" || s.kind === "tally" || !this.plugin.settings.cooldownOn) return;
     if (!this.offerAsked && (s.date !== todayISO() || !this.plugin.settings.cooldownOffer)) return;
     if (this.offerSteps == null) {
       const pick = this.plugin.cooldownFor(s);
@@ -372,6 +449,10 @@ export class SessionView extends ItemView {
       sound: () => settings.restSound,
       vibrate: () => settings.restVibrate,
       speak: () => settings.cooldownVoice,
+      showMedia: (el, exercise) => {
+        const ex = this.plugin.exercises.getByName(exercise);
+        if (ex?.media.length) renderMedia(this.app, el, ex.media, ex.path);
+      },
       onProgress: (entries) => {
         if (!this.session || !entries.length) return;
         this.session.cooldown = entries;
@@ -470,6 +551,7 @@ export class SessionView extends ItemView {
     if (target) card.createDiv({ cls: "brewin-fitness-ex-target", text: target });
     if (ctx.ladder) card.createDiv({ cls: "brewin-fitness-ex-ladder" + (ctx.ladder.ready ? " is-ready" : ""), text: ladderLine(ctx.ladder, ctx.target?.targetSets ?? null) });
     this.drawBenchmark(card, ctx);
+    if (ctx.media.length) this.drawMedia(card, ctx);
 
     const showMore = this.moreShown.has(ctx.name) || showSecondaryByDefault(ctx.indices.map((i) => s.sets[i]), ctx.prevSets, ctx.type, ctx.equipment);
     const table = card.createDiv({ cls: "brewin-fitness-sets" });
@@ -509,11 +591,29 @@ export class SessionView extends ItemView {
    * Last time, the number to beat, and the best ever. The chip flips to "beaten" the moment a set
    * clears it — updated as you type, not on the next redraw.
    */
+  /** "How it's done": the exercise's pictures and links, folded until asked for. */
+  private drawMedia(card: HTMLElement, ctx: ExCtx): void {
+    const open = this.mediaShown.has(ctx.name);
+    const b = card.createEl("button", { cls: "brewin-fitness-ex-btn is-quiet brewin-fitness-media-toggle" });
+    setIcon(b.createSpan(), "image");
+    b.createSpan({ text: open ? "Hide how it's done" : "How it's done" });
+    b.setAttr("aria-expanded", String(open));
+    b.addEventListener("click", () => {
+      if (open) this.mediaShown.delete(ctx.name);
+      else this.mediaShown.add(ctx.name);
+      this.draw();
+    });
+    if (open) renderMedia(this.app, card, ctx.media, ctx.exercisePath);
+  }
+
   private drawBenchmark(card: HTMLElement, ctx: ExCtx): void {
     const b = ctx.bench;
     if (!b.lastDate && b.best == null) {
       // Said rather than left blank, so an empty line does not look like lost history.
-      if (b.routine) card.createDiv({ cls: "brewin-fitness-ex-last brewin-fitness-ex-first", text: `First time in ${b.routine} — today sets the mark` });
+      if (b.routine) {
+        const first = card.createDiv({ cls: "brewin-fitness-ex-last brewin-fitness-ex-first", text: `First time in ${b.routine} — today sets the mark` });
+        this.drawPbBadge(first, ctx);
+      }
       return;
     }
     const row = card.createDiv({ cls: "brewin-fitness-ex-last" });
@@ -531,9 +631,27 @@ export class SessionView extends ItemView {
       const pb = row.createSpan({ cls: "brewin-fitness-pb", text: `PB ${formatBeat(b.best, b.field)}${b.bestDate ? ` · ${shortDate(b.bestDate)}` : ""}` });
       if (b.routine) pb.setAttr("aria-label", `Best in ${b.routine}`);
     }
+    this.drawPbBadge(row, ctx);
+  }
+
+  /** The quiet "★ New PB" badge: there from the moment a set beats the best ever, gone if it's edited back. */
+  private drawPbBadge(row: HTMLElement, ctx: ExCtx): void {
+    if (ctx.allTimeBest == null) return;
+    const badge = row.createSpan({ cls: "brewin-fitness-new-pb is-hidden", text: "★ New PB" });
+    badge.setAttr("aria-label", `A personal best: better than ${formatBeat(ctx.allTimeBest, ctx.bench.field)}${ctx.bench.field === "reps" ? " reps" : ""}, the best before today`);
+    this.pbEls.set(ctx.name, badge);
+    this.paintPb(ctx);
+  }
+
+  private paintPb(ctx: ExCtx): void {
+    const badge = this.pbEls.get(ctx.name);
+    if (!badge) return;
+    const today = ctx.indices.map((i) => this.session!.sets[i]);
+    badge.toggleClass("is-hidden", !isNewBest(today, ctx.bench.field, ctx.bench.lowerIsBetter, ctx.allTimeBest));
   }
 
   private paintChip(ctx: ExCtx): void {
+    this.paintPb(ctx);
     const chip = this.chipEls.get(ctx.name);
     const b = ctx.bench;
     if (!chip || b.target == null) return;
@@ -552,6 +670,10 @@ export class SessionView extends ItemView {
     const inputs: Partial<Record<NumField, HTMLInputElement>> = {};
     const main = fieldsEl.createDiv({ cls: "brewin-fitness-set-main" });
     for (const f of primaryFields(ctx.type)) inputs[f] = this.drawField(main, ctx, index, ordinal, f);
+    if (this.showsPlates(ctx)) {
+      this.plateEls.set(index, fieldsEl.createDiv({ cls: "brewin-fitness-plates" }));
+      this.paintPlates(ctx, index, ordinal);
+    }
     if (showMore) {
       const extra = fieldsEl.createDiv({ cls: "brewin-fitness-set-extra" });
       for (const f of secondaryFields(ctx.type)) inputs[f] = this.drawField(extra, ctx, index, ordinal, f);
@@ -630,7 +752,25 @@ export class SessionView extends ItemView {
   }
 
   /** A value changed: save soon, and update the badge, chip and progress in place. */
+  /** A barbell exercise logged by weight, with the plate calculator on. */
+  private showsPlates(ctx: ExCtx): boolean {
+    return this.plugin.settings.showPlates && ctx.type === "weighted-reps" && /barbell|\bbar\b/i.test(ctx.equipment);
+  }
+
+  /** "Each side: 2 × 20 + 5" for the set's weight, or for the suggested one (dimmer) until one is typed. */
+  private paintPlates(ctx: ExCtx, index: number, ordinal: number): void {
+    const el = this.plateEls.get(index);
+    if (!el) return;
+    const s = this.session!;
+    const typed = s.sets[index].weight;
+    const weight = typed ?? suggestion("weight", ordinal, ctx.prevSets, ctx.target, ctx.indices.map((i) => s.sets[i]));
+    const text = plateText(weight, this.plugin.settings.barWeight, parsePlates(this.plugin.settings.plates), this.plugin.settings.weightUnit);
+    el.setText(text ?? "");
+    el.toggleClass("is-suggested", typed == null);
+  }
+
   private edited(ctx: ExCtx, index: number): void {
+    this.paintPlates(ctx, index, ctx.indices.indexOf(index) + 1);
     this.scheduleSave();
     this.paintDelta(ctx, index, ctx.indices.indexOf(index) + 1);
     this.paintChip(ctx);
@@ -669,9 +809,9 @@ export class SessionView extends ItemView {
       this.draw();
       return;
     }
+    let fill: ReturnType<typeof fillForDone> = null;
     if (!isPerformed(set, ctx.type)) {
-      const today = ctx.indices.map((i) => s.sets[i]);
-      const fill = fillForDone(ctx.type, ordinal, ctx.prevSets, ctx.target, today);
+      fill = fillForDone(ctx.type, ordinal, ctx.prevSets, ctx.target, ctx.indices.map((i) => s.sets[i]));
       if (!fill) {
         const box = inputs[requiredField(ctx.type)];
         box?.focus();
@@ -679,8 +819,10 @@ export class SessionView extends ItemView {
         window.setTimeout(() => box?.parentElement?.removeClass("needs-value"), 1200);
         return;
       }
-      Object.assign(set, fill);
     }
+    // As it was before this tap, for Undo: a ✓ on an empty set fills it in as well as logging it.
+    const before = { ...set };
+    if (fill) Object.assign(set, fill);
     set.done = true;
     if (this.plugin.settings.restVibrate) this.feedback.vibrate(12);
     this.scheduleSave();
@@ -693,6 +835,11 @@ export class SessionView extends ItemView {
     if (finished) this.openState.delete(ctx.name);
     this.draw();
     if (finished && next) this.scrollTo(next);
+    this.undoable(`Set ${ordinal} of ${ctx.name} logged.`, () => {
+      Object.assign(set, before);
+      this.rest.stop();
+      this.paintBar();
+    }, 4000);
   }
 
   private nextUnfinished(after: string): string | null {
@@ -736,7 +883,7 @@ export class SessionView extends ItemView {
       this.scheduleSave();
       this.draw();
       this.scrollTo(ex.name);
-    }).open();
+    }, undefined, this.plugin.kitChoice()).open();
   }
 
   /** Destructive actions live one step away from ✓, and every one of them can be undone. */
@@ -786,7 +933,7 @@ export class SessionView extends ItemView {
     menu.showAtMouseEvent(evt);
   }
 
-  private undoable(message: string, restore: () => void): void {
+  private undoable(message: string, restore: () => void, ms = 6000): void {
     const notice = new Notice(
       createFragment((f) => {
         f.createSpan({ text: `${message} ` });
@@ -799,7 +946,7 @@ export class SessionView extends ItemView {
           notice.hide();
         });
       }),
-      6000
+      ms
     );
   }
 
@@ -814,12 +961,16 @@ export class SessionView extends ItemView {
       const groups = [...this.ctxByName.values()];
       const logged = groups.filter((c) => c.indices.some((i) => isPerformed(s.sets[i], c.type))).length;
       const beaten = groups.filter((c) => c.bench.target != null && beatenToday(c.indices.map((i) => s.sets[i]), c.bench)).length;
-      new Notice(`Session finished — ${logged}/${groups.length} exercises logged${beaten ? `, ${beaten} beaten 💪` : ""}.`);
+      this.undoable(`Session finished — ${logged}/${groups.length} exercises logged${beaten ? `, ${beaten} beaten 💪` : ""}.`, () => {
+        s.status = "active";
+        this.syncAwake();
+        this.plugin.refreshDashboards();
+      });
     }
     this.syncAwake();
     this.draw();
     // The cool-down is offered at the top, and the thumb that tapped Finish is at the bottom.
-    if (finishing && this.plugin.settings.cooldownOffer) this.contentEl.scrollTop = 0;
+    if (finishing && this.plugin.settings.cooldownOn && this.plugin.settings.cooldownOffer) this.contentEl.scrollTop = 0;
     this.plugin.refreshDashboards();
   }
 

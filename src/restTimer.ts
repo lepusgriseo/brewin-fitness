@@ -136,13 +136,57 @@ export class Feedback {
  * started inside a tap, so the first words are said from the Start button. Silent where the
  * platform has no speech, and never a reason for anything else to fail.
  */
+/** What pickLocalVoice needs to know of a voice. */
+export interface VoiceInfo {
+  name: string;
+  lang: string;
+  localService: boolean;
+  default: boolean;
+}
+
+/**
+ * The voice to speak with: on-device voices only. Some voices (Chrome's "Google …" ones, for one) send
+ * the text to a server to be spoken; a cue like "left side" is harmless, but the plugin promises no
+ * network use, so a remote voice is never chosen. Prefers the device's language, then its default
+ * voice. Null when the device has no local voice: the chime still marks each step.
+ */
+export function pickLocalVoice<T extends VoiceInfo>(voices: readonly T[], lang: string): T | null {
+  const local = voices.filter((v) => v.localService);
+  if (!local.length) return null;
+  const base = lang.toLowerCase().split(/[-_]/)[0];
+  const sameLang = (v: T) => v.lang.toLowerCase().replace("_", "-");
+  return (
+    local.find((v) => sameLang(v) === lang.toLowerCase() && v.default) ??
+    local.find((v) => sameLang(v) === lang.toLowerCase()) ??
+    local.find((v) => sameLang(v).split("-")[0] === base && v.default) ??
+    local.find((v) => sameLang(v).split("-")[0] === base) ??
+    local.find((v) => v.default) ??
+    local[0]
+  );
+}
+
 export class Voice {
+  constructor() {
+    // Some browsers load their voice list lazily and return none to the first call; asking now
+    // means the list is there by the first cue.
+    try {
+      window.speechSynthesis?.getVoices();
+    } catch {
+      /* no speech here */
+    }
+  }
+
   say(text: string): void {
     try {
       const synth = window.speechSynthesis;
       if (!synth || typeof SpeechSynthesisUtterance === "undefined") return;
+      const voice = pickLocalVoice(synth.getVoices(), navigator.language || "en");
+      if (!voice) return;
       synth.cancel();
-      synth.speak(new SpeechSynthesisUtterance(text));
+      const u = new SpeechSynthesisUtterance(text);
+      u.voice = voice;
+      u.lang = voice.lang;
+      synth.speak(u);
     } catch {
       /* no speech here */
     }

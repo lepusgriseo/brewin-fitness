@@ -2,7 +2,7 @@ import { ItemView, setIcon, WorkspaceLeaf } from "obsidian";
 import type BrewinFitnessPlugin from "./main";
 import { renderBarChart, renderLineChart } from "./charts";
 import { exerciseSeries, routineSeries, setsForExercise } from "./progression";
-import { personalRecords, planAdherence, PRKind, sessionVolume } from "./stats";
+import { personalRecords, planAdherence, PRKind, recordBoard, sessionVolume } from "./stats";
 import { ACTIVITY_METRICS, ActivityMetric, activitySeries, activityTypes } from "./activityStats";
 import { formatPaceSec } from "./activity";
 import { formatISO, parseISO, shiftISO, todayISO } from "./dates";
@@ -10,10 +10,15 @@ import { formatPace } from "./setMetrics";
 import { ChartPoint, ExerciseMetric, MeasurementType, Session, SessionMetric } from "./types";
 import { ExercisePicker } from "./exercisePicker";
 import { formatClock } from "./logging";
+import { BODY_MEASURES, bodyReadings, change, KG_TO_LB, lastPerWeek, volumePerWeek, weeksBetween } from "./body";
+import { notesIn } from "./notesIn";
+import { BODY_FORM, WellnessModal } from "./wellnessModal";
 
 export const FITNESS_PROGRESSION_VIEW_TYPE = "brewin-fitness-progression";
 
-type Mode = "exercise" | "routine" | "plan" | "activity";
+type Mode = "exercise" | "records" | "routine" | "plan" | "body" | "activity";
+
+const PR_LABEL: Record<PRKind, string> = { weight: "Top weight", e1rm: "Est. 1RM", reps: "Reps", hold: "Hold", distance: "Distance", pace: "Pace" };
 
 const EX_METRICS: { key: ExerciseMetric; label: string; prKind?: PRKind }[] = [
   { key: "weight", label: "Top weight", prKind: "weight" },
@@ -76,7 +81,8 @@ export class ProgressionView extends ItemView {
     root.addClass("brewin-fitness-progression");
 
     const tabs = root.createDiv({ cls: "brewin-fitness-tabs" });
-    (["exercise", "routine", "plan", "activity"] as Mode[]).forEach((m) => {
+    if (this.mode === "activity" && !this.plugin.settings.garminOn) this.mode = "exercise";
+    (["exercise", "records", "routine", "plan", "body", "activity"] as Mode[]).filter((m) => m !== "activity" || this.plugin.settings.garminOn).forEach((m) => {
       const b = tabs.createEl("button", { text: m[0].toUpperCase() + m.slice(1), cls: this.mode === m ? "active" : "" });
       b.addEventListener("click", () => {
         this.mode = m;
@@ -85,10 +91,89 @@ export class ProgressionView extends ItemView {
     });
 
     if (this.mode === "exercise") this.renderExercise(root);
+    else if (this.mode === "records") this.renderRecords(root);
     else if (this.mode === "routine") this.renderRoutine(root);
     else if (this.mode === "activity") this.renderActivity(root);
+    else if (this.mode === "body") this.renderBody(root);
     else this.renderPlan(root);
     root.scrollTop = scroll;
+  }
+
+  private bodyKey = "weight_kg";
+
+  /**
+   * Body: one measure over the chart weeks (the last reading each week), and under it the same weeks'
+   * training volume. Two charts lined up week for week, each with its own axis.
+   */
+  private renderBody(root: HTMLElement): void {
+    const settings = this.plugin.settings;
+    const today = todayISO();
+    const from = shiftISO(today, -settings.chartWeeks * 7) ?? today;
+    const weeks = weeksBetween(from, today, settings.firstDayOfWeek);
+    const days = notesIn(this.app, settings.dayNotesFolder)
+      .filter((f) => /^\d{4}-\d{2}-\d{2}$/.test(f.basename))
+      .map((f) => ({ date: f.basename, fm: (this.app.metadataCache.getFileCache(f)?.frontmatter ?? {}) }));
+    const withData = BODY_MEASURES.filter((m) => bodyReadings(days, m.key, from, today).length);
+
+    const log = () => new WellnessModal(this.app, settings, () => this.render(), BODY_FORM).open();
+    const bar = root.createDiv({ cls: "brewin-fitness-body-bar" });
+    const chips = bar.createDiv({ cls: "brewin-fitness-body-chips" });
+    if (!withData.some((m) => m.key === this.bodyKey) && withData.length) this.bodyKey = withData[0].key;
+    for (const m of withData) {
+      const b = chips.createEl("button", { cls: "brewin-fitness-body-chip" + (m.key === this.bodyKey ? " is-on" : ""), text: m.label });
+      b.setAttr("aria-pressed", String(m.key === this.bodyKey));
+      b.addEventListener("click", () => {
+        this.bodyKey = m.key;
+        this.render();
+      });
+    }
+    const add = bar.createEl("button", { cls: "brewin-fitness-body-log" });
+    setIcon(add.createSpan(), "plus");
+    add.createSpan({ text: "Log" });
+    add.setAttr("aria-label", "Log body measurements");
+    add.addEventListener("click", log);
+
+    const measure = BODY_MEASURES.find((m) => m.key === this.bodyKey) ?? BODY_MEASURES[0];
+    const lb = measure.unit === "kg" && settings.weightUnit === "lb";
+    const unit = lb ? "lb" : measure.unit;
+    const shown = (v: number) => Math.round((lb ? v * KG_TO_LB : v) * 10) / 10;
+    const per = lastPerWeek(bodyReadings(days, measure.key, from, today), weeks, settings.firstDayOfWeek).map((v) => (v == null ? null : shown(v)));
+    const t = (iso: string) => Date.parse(`${iso}T00:00:00Z`);
+    const step = 7 * 86400000;
+    // Each week's point sits over that week's bar below.
+    const xDomain: [number, number] = [t(weeks[0]) - step / 2, t(weeks[weeks.length - 1]) + step / 2];
+    const weekLabel = (ms: number) => formatISO(new Date(ms)).slice(5);
+
+    const top = root.createDiv({ cls: "brewin-fitness-chart-wrap" });
+    if (!withData.length) {
+      top.createDiv({ cls: "brewin-fitness-section-header", text: "Body" });
+      top.createDiv({
+        cls: "brewin-fitness-empty",
+        text: `No weight or measurements in the last ${settings.chartWeeks} weeks. Log them with ＋ Log (they go in your day notes), or let garmin-sync bring weight from a Garmin scale.`,
+      });
+    } else {
+      const latest = [...per].reverse().find((v) => v != null);
+      const d = change(per);
+      top.createDiv({
+        cls: "brewin-fitness-section-header",
+        text: `${measure.label}` + (latest != null ? ` · ${latest} ${unit}` : "") + (d != null ? ` · ${d > 0 ? "+" : ""}${d} ${unit} over ${settings.chartWeeks} weeks` : ""),
+      });
+      const points: ChartPoint[] = [];
+      per.forEach((v, i) => {
+        if (v != null) points.push({ x: t(weeks[i]), y: v, label: weeks[i] });
+      });
+      renderLineChart(top.createDiv(), { name: measure.label, points }, { xDomain, xFormat: weekLabel, yFormat: (n) => `${n}`, height: 160 });
+    }
+
+    const vol = volumePerWeek(this.plugin.sessions.getSessions(), weeks, settings.firstDayOfWeek);
+    const bottom = root.createDiv({ cls: "brewin-fitness-chart-wrap" });
+    bottom.createDiv({ cls: "brewin-fitness-section-header", text: `Training volume by week (${settings.weightUnit} × reps)` });
+    renderBarChart(bottom.createDiv(), { name: "Volume", points: vol.map((v, i) => ({ x: t(weeks[i]), y: v, label: weeks[i] })) }, {
+      xFormat: weekLabel,
+      yFormat: (n) => (n >= 1000 ? `${Math.round(n / 100) / 10}k` : `${n}`),
+      height: 140,
+    });
+    root.createDiv({ cls: "brewin-fitness-hint", text: "Same weeks, one above the other: each point is the last reading of its week, over that week's bar." });
   }
 
   private renderActivity(root: HTMLElement): void {
@@ -184,6 +269,85 @@ export class ProgressionView extends ItemView {
     renderLineChart(chart, { name: this.exercise, points }, { xFormat: this.xFormat, yFormat, includeZero: this.exMetric === "volume" || this.exMetric === "tally" });
 
     this.renderPRSummary(root);
+  }
+
+  /** What a record says: "70 kg", "15 reps", "1:30", "5:12/km". */
+  private prText(kind: PRKind, v: number): string {
+    const unit = this.plugin.settings.weightUnit;
+    switch (kind) {
+      case "weight":
+      case "e1rm":
+        return `${v} ${unit}`;
+      case "reps":
+        return `${v} rep${v === 1 ? "" : "s"}`;
+      case "hold":
+        return formatClock(v);
+      case "distance":
+        return `${v} km`;
+      case "pace":
+        return `${formatPace(v)}/km`;
+    }
+  }
+
+  private recordFilter = "";
+
+  /**
+   * The records board: every exercise's bests, the one with the newest record first; a ★ marks a
+   * record set in the last 7 days. Tapping an exercise opens its chart.
+   */
+  private renderRecords(root: HTMLElement): void {
+    const rows = recordBoard(this.plugin.sessions.getSessions());
+    if (!rows.length) {
+      root.createDiv({ cls: "brewin-fitness-empty", text: "No records yet. Log a session and your bests show up here, one row per exercise." });
+      return;
+    }
+    const recent = shiftISO(todayISO(), -6) ?? todayISO();
+    const fresh = rows.filter((r) => r.latest >= recent).length;
+    root.createDiv({
+      cls: "brewin-fitness-records-sum",
+      text: `${rows.length} exercise${rows.length === 1 ? "" : "s"} with records` + (fresh ? ` · ★ ${fresh} new in the last 7 days` : ""),
+    });
+    const search = root.createEl("input", { type: "text", cls: "brewin-fitness-search brewin-fitness-records-search", placeholder: "Filter exercises…" });
+    search.setAttr("aria-label", "Filter the records by exercise");
+    search.value = this.recordFilter;
+    const list = root.createDiv({ cls: "brewin-fitness-records" });
+    const draw = () => {
+      list.empty();
+      const q = this.recordFilter.trim().toLowerCase();
+      const shown = q ? rows.filter((r) => r.exercise.toLowerCase().includes(q)) : rows;
+      if (!shown.length) list.createDiv({ cls: "brewin-fitness-empty", text: "No exercise matches." });
+      for (const r of shown) {
+        const row = list.createDiv({ cls: "brewin-fitness-record-row", attr: { role: "button", tabindex: "0" } });
+        row.setAttr("aria-label", `${r.exercise}: ` + r.records.map((p) => `${PR_LABEL[p.kind]} ${this.prText(p.kind, p.value)} on ${p.dateISO}`).join(", ") + ". Open its chart.");
+        const head = row.createDiv({ cls: "brewin-fitness-record-head" });
+        head.createSpan({ cls: "brewin-fitness-record-name", text: r.exercise });
+        if (r.latest >= recent) head.createSpan({ cls: "brewin-fitness-record-new", text: "★ new" });
+        const chips = row.createDiv({ cls: "brewin-fitness-record-chips" });
+        for (const p of r.records) {
+          const chip = chips.createDiv({ cls: "brewin-fitness-pr-chip" + (p.dateISO >= recent ? " is-new" : "") });
+          chip.createSpan({ cls: "brewin-fitness-pr-kind", text: PR_LABEL[p.kind] });
+          chip.createSpan({ cls: "brewin-fitness-pr-val", text: this.prText(p.kind, p.value) });
+          chip.createSpan({ cls: "brewin-fitness-pr-date", text: p.dateISO });
+        }
+        const open = () => {
+          this.exercise = r.exercise;
+          this.mode = "exercise";
+          this.render();
+        };
+        row.addEventListener("click", open);
+        row.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            open();
+          }
+        });
+      }
+    };
+    search.addEventListener("input", () => {
+      this.recordFilter = search.value;
+      draw();
+    });
+    draw();
   }
 
   private renderPRSummary(root: HTMLElement): void {

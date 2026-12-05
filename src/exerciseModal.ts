@@ -22,6 +22,7 @@ export class ExerciseModal extends Modal {
   private mechanics: Exercise["mechanics"];
   private exerciseType: string;
   private perSide: boolean;
+  private media: string;
   private holdSec: number | null;
   /** The stretch-only rows (each side, hold), redrawn when the type changes. */
   private stretchEl: HTMLElement | null = null;
@@ -42,6 +43,7 @@ export class ExerciseModal extends Modal {
     this.mechanics = existing?.mechanics ?? "compound";
     this.exerciseType = existing?.exerciseType ?? settings.exerciseTypes[0] ?? "";
     this.perSide = existing?.perSide ?? false;
+    this.media = (existing?.media ?? []).join("\n");
     this.holdSec = existing?.holdSec ?? null;
   }
 
@@ -103,6 +105,14 @@ export class ExerciseModal extends Modal {
     this.stretchEl = contentEl.createDiv();
     this.drawStretch();
 
+    new Setting(contentEl)
+      .setName("Pictures and links")
+      .setDesc("One per line: a picture or GIF in the vault ([[Push-up.gif]]) is shown in the logger and the cool-down; a web address is a link to open.")
+      .addTextArea((t) => {
+        t.setPlaceholder("[[Push-up.gif]]\nhttps://…");
+        t.setValue(this.media).onChange((v) => (this.media = v));
+      });
+
     const btns = contentEl.createDiv({ cls: "brewin-fitness-buttons" });
     btns.createEl("button", { text: "Cancel" }).addEventListener("click", () => this.close());
     btns.createEl("button", { text: this.existing ? "Save" : "Create", cls: "mod-cta" }).addEventListener("click", () => runAsync(async () => this.save()));
@@ -141,6 +151,7 @@ export class ExerciseModal extends Modal {
     const stretch = isStretch({ exerciseType: this.exerciseType });
     const perSide = stretch && this.perSide;
     const holdSec = stretch ? this.holdSec : null;
+    const media = this.media.split("\n").map((x) => x.trim()).filter(Boolean);
     if (this.existing) {
       let path = this.existing.path;
       if (name !== this.existing.name) path = await this.store.renameExercise(path, name);
@@ -156,6 +167,7 @@ export class ExerciseModal extends Modal {
         exerciseType: this.exerciseType,
         perSide,
         holdSec,
+        media,
       });
     } else {
       await this.store.createExercise({
@@ -168,6 +180,7 @@ export class ExerciseModal extends Modal {
         exerciseType: this.exerciseType,
         perSide,
         holdSec,
+        media,
       });
     }
     new Notice(`Exercise saved: ${name}`);

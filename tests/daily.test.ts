@@ -43,6 +43,8 @@ test("the next step is offered after the bar is cleared on every set, two sessio
   const one = [sess("2026-10-12", "Foundation", reps("Knee Push-up", 15, 15))];
   const s1 = ladderState(pushSlot, "Foundation", one, typeOf)!;
   assert.deepEqual([s1.index, s1.next, s1.streak, s1.ready, s1.last], [1, "Push-up", 1, false, 15]);
+  assert.equal(ladderLine(s1, 2), "Step 2 of 4 · 1 more session of 2 × 15 reps → Push-up");
+  assert.equal(ladderLine(ladderState(pushSlot, "Foundation", [], typeOf)!, 2), "Step 2 of 4 · 2 sessions in a row of 2 × 15 reps → Push-up");
 
   const two = [...one, sess("2026-10-13", "Foundation", reps("Knee Push-up", 16, 15))];
   const s2 = ladderState(pushSlot, "Foundation", two, typeOf)!;
@@ -52,8 +54,9 @@ test("the next step is offered after the bar is cleared on every set, two sessio
   // One set short in the latest session: back to nought, and not ready.
   const short = [...two, sess("2026-10-14", "Foundation", reps("Knee Push-up", 15, 14))];
   const s3 = ladderState(pushSlot, "Foundation", short, typeOf)!;
-  assert.deepEqual([s3.streak, s3.ready, s3.last], [0, false, 15]);
-  assert.equal(ladderLine(s3, 2), "Step 2 of 4 · 2 × 15 twice running → Push-up · 0/2");
+  assert.deepEqual([s3.streak, s3.ready, s3.last, s3.lastCleared], [0, false, 15, 1]);
+  assert.equal(ladderLine(s3, 2), "Step 2 of 4 · 2 sessions in a row of 2 × 15 reps → Push-up · last time 1 of 2 sets got there");
+  assert.equal(ladderLine({ ...s3, bar: { field: "duration", value: 45 } }, 1), "Step 2 of 4 · 2 sessions in a row of 0:45 held → Push-up · last time 1 of 1 set got there");
 });
 
 test("only this routine's sessions count, and stepping back down starts the count afresh", () => {

@@ -40,7 +40,7 @@ export class LadderModal extends Modal {
       new ExercisePicker(this.app, this.plugin.exercisesByRecency(), (ex) => {
         if (!this.rungs.some((r) => sameLink(r, ex.name))) this.rungs.push(ex.name);
         this.draw();
-      }).open()
+      }, undefined, this.plugin.kitChoice()).open()
     );
 
     const btns = contentEl.createDiv({ cls: "brewin-fitness-buttons" });
