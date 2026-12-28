@@ -1,4 +1,5 @@
 import { ItemView, Menu, setIcon, WorkspaceLeaf } from "obsidian";
+import { addBtn, iconBtn, MoreItem, moreBtn, viewBar } from "./bar";
 import type BrewinFitnessPlugin from "./main";
 import { formatISO, parseISO, shiftISO, todayISO, weekDates } from "./dates";
 import { cooldownCount } from "./cooldown";
@@ -19,6 +20,7 @@ import { weeklyActivitySummary, weekDailyPoints, WeekSummary } from "./activityS
 import { Activity } from "./activity";
 import { renderBarChart } from "./charts";
 import { ActivityModal } from "./activityModal";
+import { BODY_FORM, WellnessModal } from "./wellnessModal";
 import { runAsync } from "./runAsync";
 import { IntroCounts, introSteps, nextIntroStep } from "./intro";
 import { deloadCheck, slotIn } from "./deload";
@@ -60,32 +62,35 @@ export class DashboardView extends ItemView {
     this.sessions = this.plugin.sessions.getSessions();
     this.renderToolbar(root);
     this.renderGettingStarted(root);
-    this.renderToday(root, today);
-    if (this.plugin.settings.dailyOn) this.renderDaily(root, today);
-    if (this.plugin.settings.cooldownOn) this.renderCooldown(root, today);
-    if (this.plugin.settings.tallyCard) this.renderTally(root);
-    if (this.plugin.settings.deloadHints) this.renderDeload(root, today);
-    this.renderWeek(root, today);
-    this.renderBenchmarks(root, today);
-    this.renderRecent(root);
-    if (this.plugin.settings.garminOn) this.renderActivities(root, today);
+    // One column on a phone; side by side when the pane has the room.
+    const cols = root.createDiv({ cls: "brewin-fitness-columns" });
+    const day = cols.createDiv();
+    const behind = cols.createDiv();
+    this.renderToday(day, today);
+    if (this.plugin.settings.dailyOn) this.renderDaily(day, today);
+    if (this.plugin.settings.cooldownOn) this.renderCooldown(day, today);
+    if (this.plugin.settings.tallyCard) this.renderTally(day);
+    if (this.plugin.settings.deloadHints) this.renderDeload(day, today);
+    this.renderWeek(behind, today);
+    this.renderBenchmarks(behind, today);
+    this.renderRecent(behind);
+    if (this.plugin.settings.garminOn) this.renderActivities(behind, today);
     root.scrollTop = scroll;
   }
 
   private renderToolbar(root: HTMLElement): void {
-    const bar = root.createDiv({ cls: "brewin-fitness-toolbar" });
-    const start = bar.createEl("button", { cls: "mod-cta brewin-fitness-start-btn" });
-    setIcon(start.createSpan(), "play");
-    start.createSpan({ text: "Start" });
-    start.addEventListener("click", () => this.plugin.startSessionFlow());
-    const icon = (name: string, label: string, run: () => void) => {
-      const b = bar.createEl("button", { cls: "clickable-icon brewin-fitness-tool" });
-      setIcon(b, name);
-      b.setAttr("aria-label", label);
-      b.addEventListener("click", run);
-    };
-    icon("line-chart", "Progression", () => void this.plugin.activateProgression());
-    icon("library", "Library: exercises, routines, plans", () => void this.plugin.activateLibrary());
+    const bar = viewBar(root, "Fitness");
+    iconBtn(bar, "line-chart", "Progress", () => void this.plugin.activateProgression());
+    moreBtn(bar, "More for fitness", () => {
+      const items: MoreItem[] = [
+        { title: "Library: exercises, routines, plans", icon: "library", run: () => void this.plugin.activateLibrary() },
+        { title: "Log an activity…", icon: "footprints", run: () => this.newActivity() },
+        { title: "Log body measurements…", icon: "ruler", run: () => new WellnessModal(this.app, this.plugin.settings, () => this.plugin.refreshViews(), BODY_FORM).open() },
+      ];
+      if (this.plugin.settings.garminOn) items.push({ title: "Log today's wellness…", icon: "heart-pulse", run: () => new WellnessModal(this.app, this.plugin.settings, () => this.plugin.refreshViews()).open() });
+      return items;
+    });
+    addBtn(bar, "Start a session", () => this.plugin.startSessionFlow());
   }
 
   /**
@@ -190,14 +195,14 @@ export class DashboardView extends ItemView {
     }
     const slots = this.plugin.plans.slotsFor(today);
     if (!slots.length) {
-      card.createDiv({ cls: "brewin-fitness-today-rest", text: this.plugin.plans.isRestDay(today) ? "🛌 Rest day" : "Nothing scheduled today" });
+      card.createDiv({ cls: "brewin-fitness-today-rest", text: this.plugin.plans.isRestDay(today) ? "Rest day" : "Nothing scheduled today" });
     }
     for (const routine of slots) {
       const logged = this.sessions.find((s) => s.date === today && sameLink(s.routine, routine)) ?? null;
       const row = card.createDiv({ cls: "brewin-fitness-today-slot" + (logged?.status === "complete" ? " is-done" : "") });
       const info = row.createDiv({ cls: "brewin-fitness-today-info" });
       info.createDiv({ cls: "brewin-fitness-today-routine", text: routine });
-      if (logged) info.createDiv({ cls: "brewin-fitness-today-flag", text: logged.status === "complete" ? "✓ Done" : this.progressText(logged) });
+      if (logged) info.createDiv({ cls: "brewin-fitness-today-flag", text: logged.status === "complete" ? "done" : this.progressText(logged) });
       const b = row.createEl("button", { cls: logged?.status === "complete" ? "" : "mod-cta", text: logged ? (logged.status === "complete" ? "Open" : "Continue") : "Start" });
       b.addEventListener("click", () => runAsync(async () => (logged ? this.plugin.openSession(logged.path) : this.plugin.startScheduledRoutine(routine, today))));
     }
@@ -222,7 +227,7 @@ export class DashboardView extends ItemView {
     const routine = this.plugin.dailyRoutine();
     const card = root.createDiv({ cls: "brewin-fitness-today brewin-fitness-daily" });
     const head = card.createDiv({ cls: "brewin-fitness-today-head" });
-    head.createDiv({ cls: "brewin-fitness-daily-title", text: "Daily" });
+    head.createDiv({ cls: "brewin-fitness-today-date brewin-fitness-daily-title", text: "Daily" });
     const pick = head.createEl("button", { cls: "brewin-fitness-plan-btn" });
     pick.createSpan({ text: routine ? routine.name : "Choose a routine" });
     setIcon(pick.createSpan(), "chevrons-up-down");
@@ -241,11 +246,11 @@ export class DashboardView extends ItemView {
     const row = card.createDiv({ cls: "brewin-fitness-today-slot" + (session?.status === "complete" ? " is-done" : "") });
     const info = row.createDiv({ cls: "brewin-fitness-today-info" });
     const line = info.createDiv({ cls: "brewin-fitness-daily-streak" });
-    line.createSpan({ cls: "brewin-fitness-daily-streak-num", text: streak.current ? `🔥 ${streak.current} ${streak.current === 1 ? "day" : "days"}` : "No streak yet" });
+    line.createSpan({ cls: "brewin-fitness-daily-streak-num", text: streak.current ? `${streak.current} ${streak.current === 1 ? "day" : "days"} in a row` : "No streak yet" });
     if (streak.best > streak.current) line.createSpan({ cls: "brewin-fitness-today-flag", text: `best ${streak.best}` });
     const flag =
       session?.status === "complete"
-        ? "✓ Done today"
+        ? "Done today"
         : session
           ? this.progressText(session)
           : todays?.state === "off"
@@ -358,7 +363,7 @@ export class DashboardView extends ItemView {
     const hasStretches = this.plugin.exercises.getExercises().some(isStretch);
     if (!hasStretches && !count.done && !settings.cooldownOffer) return;
 
-    root.createDiv({ cls: "brewin-fitness-section-header", text: "Cool-down · this week" });
+    root.createDiv({ cls: "brewin-fitness-section-header", text: "Cool-down this week" });
     const card = root.createDiv({ cls: "brewin-fitness-today brewin-fitness-cooldown-week" });
     if (!hasStretches) {
       card.createDiv({ cls: "brewin-fitness-hint", text: "Give exercises the type Stretch in the library, and finishing a workout offers a few minutes of stretches for the muscles it worked." });
@@ -377,13 +382,17 @@ export class DashboardView extends ItemView {
       go.createSpan({ text: "Cool down" });
       go.addEventListener("click", () => runAsync(async () => this.plugin.cooldownAfter(candidate.path)));
     } else if (this.sessions.some((x) => x.date === today && x.kind !== "tally" && x.status === "complete" && hasCooldown(x))) {
-      info.createDiv({ cls: "brewin-fitness-today-flag", text: "✓ Done after today's workout" });
+      info.createDiv({ cls: "brewin-fitness-today-flag", text: "Done after today's workout" });
     }
   }
 
   private renderTally(root: HTMLElement): void {
-    root.createDiv({ cls: "brewin-fitness-section-header", text: "Tally · today" });
+    root.createDiv({ cls: "brewin-fitness-section-header", text: "Tally today" });
     renderTallyPanel(root, this.plugin, () => this.render(), { week: true });
+  }
+
+  private newActivity(): void {
+    new ActivityModal(this.app, this.plugin.activities, () => this.render()).open();
   }
 
   private progressText(s: Session): string {
@@ -412,7 +421,7 @@ export class DashboardView extends ItemView {
     const done = week.reduce((n, d) => n + d.slots.filter((s) => s.state === "done").length, 0);
     const total = week.reduce((n, d) => n + d.slots.length, 0);
     const header = root.createDiv({ cls: "brewin-fitness-section-header" });
-    header.setText(`This week · ${done}/${total} sessions`);
+    header.setText(`This week: ${done} of ${total} sessions`);
     const strip = root.createDiv({ cls: "brewin-fitness-week" });
     for (const day of week) {
       const cell = strip.createEl("button", { cls: "brewin-fitness-week-day" + (day.isToday ? " is-today" : "") });
@@ -429,8 +438,8 @@ export class DashboardView extends ItemView {
   }
 
   private dayLabel(day: WeekDay): string {
-    if (!day.slots.length) return `${day.date}: ${day.rest ? "rest" : "nothing scheduled"}`;
-    return `${day.date}: ` + day.slots.map((s) => `${s.routine} ${s.state}`).join(", ");
+    if (!day.slots.length) return `${longDate(day.date)}: ${day.rest ? "rest" : "nothing scheduled"}`;
+    return `${longDate(day.date)}: ` + day.slots.map((s) => `${s.routine} ${s.state}`).join(", ");
   }
 
   private dayMenu(evt: MouseEvent, day: WeekDay): void {
@@ -447,7 +456,7 @@ export class DashboardView extends ItemView {
             .onClick(() => this.plugin.startScheduledRoutine(s.routine, day.date))
         );
       } else {
-        menu.addItem((i) => i.setTitle(`${s.routine} — upcoming`).setIcon("calendar").setDisabled(true));
+        menu.addItem((i) => i.setTitle(`${s.routine}: to come`).setIcon("calendar").setDisabled(true));
       }
     }
     for (const x of day.extras) {
@@ -487,7 +496,7 @@ export class DashboardView extends ItemView {
       const d = row.createSpan({ cls: "brewin-fitness-delta" + (t.verdict ? ` ${t.verdict}` : "") });
       if (t.verdict && t.previous != null) {
         d.setText(t.verdict === "same" ? "=" : `${t.verdict === "better" ? "▲" : "▼"} ${formatBeat(Math.abs(t.latest - t.previous), t.field)}`);
-        d.setAttr("aria-label", `Previous ${formatBeat(t.previous, t.field)} on ${t.previousDate}`);
+        d.setAttr("aria-label", `Previous ${formatBeat(t.previous, t.field)} on ${t.previousDate ? shortDate(t.previousDate) : "an earlier day"}`);
       } else {
         d.setText("first");
       }
@@ -521,16 +530,12 @@ export class DashboardView extends ItemView {
 
     const header = root.createDiv({ cls: "brewin-fitness-section-header" });
     header.setText("Activities");
-    const add = header.createEl("button", { text: "＋", cls: "brewin-fitness-inline-add" });
-    add.setAttr("aria-label", "Log an activity by hand");
-    add.addEventListener("click", () =>
-      new ActivityModal(this.app, this.plugin.activities, () => this.render()).open(),
-    );
+    header.createEl("button", { text: "Log one", cls: "brewin-fitness-link", attr: { "aria-label": "Log an activity by hand" } }).addEventListener("click", () => this.newActivity());
 
     if (!activities.length) {
       root.createDiv({
         cls: "brewin-fitness-empty",
-        text: "No activities yet — run garmin-sync, or ＋ to log one.",
+        text: "No activities yet. Run garmin-sync, or log one by hand.",
       });
       return;
     }

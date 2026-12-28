@@ -1,3 +1,4 @@
+import { iconBtn } from "./bar";
 import { App, Modal, Notice, setIcon } from "obsidian";
 import { ExercisePicker } from "./exercisePicker";
 import type BrewinFitnessPlugin from "./main";
@@ -49,7 +50,7 @@ export class RoutineModal extends Modal {
       b.addEventListener("click", () => {
         const { rows, missing } = resolvePreset(preset, library);
         if (!rows.length) {
-          about.setText(`None of ${preset.name}'s exercises are in your library yet. Add them with ＋ New exercise.`);
+          about.setText(`None of ${preset.name}'s exercises are in your library yet. Add them with New exercise.`);
           return;
         }
         this.rows = rows;
@@ -65,6 +66,7 @@ export class RoutineModal extends Modal {
   }
 
   onOpen(): void {
+    this.modalEl.addClass("brewin-fitness-window");
     const { contentEl } = this;
     contentEl.addClass("brewin-fitness-modal-wide");
     contentEl.createEl("h3", { text: this.existing ? "Edit routine" : "New routine" });
@@ -79,11 +81,11 @@ export class RoutineModal extends Modal {
     this.renderRows();
 
     const addBar = contentEl.createDiv({ cls: "brewin-fitness-addbar" });
-    addBar.createEl("button", { text: "＋ Add exercise row" }).addEventListener("click", () => {
+    addBar.createEl("button", { text: "Add an exercise" }).addEventListener("click", () => {
       this.rows.push(blankRow(this.firstExerciseName()));
       this.renderRows();
     });
-    addBar.createEl("button", { text: "＋ New exercise…" }).addEventListener("click", () => {
+    addBar.createEl("button", { text: "New exercise…" }).addEventListener("click", () => {
       new ExerciseModal(this.app, this.plugin.exercises, this.plugin.settings, () => this.renderRows()).open();
     });
 
@@ -104,7 +106,7 @@ export class RoutineModal extends Modal {
     this.rowsEl.empty();
     const catalog = this.plugin.exercises.getExercises();
     if (!catalog.length) {
-      this.rowsEl.createDiv({ cls: "brewin-fitness-hint", text: "No exercises yet — use “＋ New exercise…” first." });
+      this.rowsEl.createDiv({ cls: "brewin-fitness-hint", text: "No exercises yet. Make one with New exercise… first." });
       return;
     }
     this.rows.forEach((row, i) => this.renderRow(row, i, catalog.map((e) => e.name)));
@@ -128,13 +130,12 @@ export class RoutineModal extends Modal {
     const type = this.measurementOf(row.exercise);
     const fields = el.createDiv({ cls: "brewin-fitness-row-fields" });
 
-    const numField = (label: string, value: number | null, set: (n: number | null) => void, step = "1") => {
+    const numField = (label: string, value: number | null, set: (n: number | null) => void) => {
       const wrap = fields.createDiv({ cls: "brewin-fitness-field" });
       wrap.createEl("label", { text: label });
-      const inp = wrap.createEl("input", { type: "number" });
-      inp.step = step;
+      const inp = wrap.createEl("input", { type: "text", attr: { inputmode: "decimal" } });
       if (value != null) inp.value = String(value);
-      inp.addEventListener("input", () => set(inp.value === "" ? null : Number(inp.value)));
+      inp.addEventListener("input", () => set(numberIn(inp.value)));
     };
     const textField = (label: string, value: string | null, set: (s: string | null) => void, placeholder = "") => {
       const wrap = fields.createDiv({ cls: "brewin-fitness-field" });
@@ -147,22 +148,22 @@ export class RoutineModal extends Modal {
     numField("Sets", row.targetSets, (n) => (row.targetSets = n));
     if (type === "weighted-reps") {
       textField("Reps", row.targetReps, (s) => (row.targetReps = s), "5 or 8-12");
-      numField("Weight", row.targetWeight, (n) => (row.targetWeight = n), "0.5");
-      numField("RPE", row.targetRpe, (n) => (row.targetRpe = n), "0.5");
+      numField("Weight", row.targetWeight, (n) => (row.targetWeight = n));
+      numField("RPE", row.targetRpe, (n) => (row.targetRpe = n));
       textField("Tempo", row.targetTempo, (s) => (row.targetTempo = s), "3-1-1");
     } else if (type === "bodyweight-reps") {
       textField("Reps", row.targetReps, (s) => (row.targetReps = s), "AMRAP");
-      numField("Added kg", row.targetWeight, (n) => (row.targetWeight = n), "0.5");
+      numField("Added kg", row.targetWeight, (n) => (row.targetWeight = n));
     } else if (type === "timed-hold") {
       numField("Hold (s)", row.targetDuration, (n) => (row.targetDuration = n));
-      numField("Added kg", row.targetWeight, (n) => (row.targetWeight = n), "0.5");
+      numField("Added kg", row.targetWeight, (n) => (row.targetWeight = n));
       textField("Note", row.targetReps, (s) => (row.targetReps = s), "max hold");
     } else {
       // A fixed distance makes the run's time the score; leave it empty for a ruck, where distance is.
-      numField("Fixed distance", row.targetDistance, (n) => (row.targetDistance = n), "0.1");
+      numField("Fixed distance", row.targetDistance, (n) => (row.targetDistance = n));
       textField("Note", row.targetReps, (s) => (row.targetReps = s), "40–60 min brisk");
     }
-    numField("Rest (s)", row.targetRest, (n) => (row.targetRest = n), "5");
+    numField("Rest (s)", row.targetRest, (n) => (row.targetRest = n));
 
     // A ladder of harder variations for this slot; the button says how many steps it has. It sits
     // with the fields, which wrap, so on a phone it takes a line of its own rather than pushing
@@ -180,12 +181,12 @@ export class RoutineModal extends Modal {
       [this.rows[index], this.rows[j]] = [this.rows[j], this.rows[index]];
       this.renderRows();
     };
-    ctrl.createEl("button", { text: "↑", cls: "brewin-fitness-icon" }).addEventListener("click", () => move(-1));
-    ctrl.createEl("button", { text: "↓", cls: "brewin-fitness-icon" }).addEventListener("click", () => move(1));
-    ctrl.createEl("button", { text: "✕", cls: "brewin-fitness-icon" }).addEventListener("click", () => {
+    iconBtn(ctrl, "arrow-up", `Move up: ${row.exercise}`, () => move(-1), "brewin-fitness-row-btn");
+    iconBtn(ctrl, "arrow-down", `Move down: ${row.exercise}`, () => move(1), "brewin-fitness-row-btn");
+    iconBtn(ctrl, "x", `Take out: ${row.exercise}`, () => {
       this.rows.splice(index, 1);
       this.renderRows();
-    });
+    }, "brewin-fitness-row-btn");
   }
 
   private async save(): Promise<void> {
@@ -210,4 +211,10 @@ export class RoutineModal extends Modal {
   onClose(): void {
     this.contentEl.empty();
   }
+}
+
+/** A number typed with a dot or a comma; empty or not a number is none. */
+function numberIn(text: string): number | null {
+  const n = Number(text.trim().replace(",", "."));
+  return text.trim() === "" || !Number.isFinite(n) ? null : n;
 }

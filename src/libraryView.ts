@@ -1,4 +1,5 @@
-import { ItemView, setIcon, WorkspaceLeaf } from "obsidian";
+import { ItemView, WorkspaceLeaf } from "obsidian";
+import { addBtn, iconBtn, moreBtn, viewBar } from "./bar";
 import type BrewinFitnessPlugin from "./main";
 import { ExerciseModal } from "./exerciseModal";
 import { RoutineModal } from "./routineModal";
@@ -43,6 +44,10 @@ export class LibraryView extends ItemView {
     root.empty();
     root.addClass("brewin-fitness-library");
 
+    const top = viewBar(root, "Library");
+    iconBtn(top, "dumbbell", "Back to fitness", () => void this.plugin.activateDashboard());
+    addBtn(top, this.tab === "exercises" ? "New exercise" : this.tab === "routines" ? "New routine" : "New plan", () => this.openNew());
+
     const tabs = root.createDiv({ cls: "brewin-fitness-tabs" });
     (["exercises", "routines", "plans"] as Tab[]).forEach((t) => {
       const b = tabs.createEl("button", { text: t[0].toUpperCase() + t.slice(1), cls: this.tab === t ? "active" : "" });
@@ -54,8 +59,6 @@ export class LibraryView extends ItemView {
     });
 
     const bar = root.createDiv({ cls: "brewin-fitness-toolbar" });
-    const newLabel = this.tab === "exercises" ? "＋ New exercise" : this.tab === "routines" ? "＋ New routine" : "＋ New plan";
-    bar.createEl("button", { text: newLabel, cls: "mod-cta" }).addEventListener("click", () => this.openNew());
     // A search box rather than a refresh button: the list refreshes itself, but 130-odd exercises
     // do not scroll themselves.
     const search = bar.createEl("input", { type: "search", cls: "brewin-fitness-search", placeholder: `Search ${this.tab}…` });
@@ -173,20 +176,17 @@ export class LibraryView extends ItemView {
     const row = parent.createDiv({ cls: "brewin-fitness-lib-row" });
     const main = row.createDiv({ cls: "brewin-fitness-lib-main" });
     const title = main.createSpan({ cls: "brewin-fitness-lib-name", text: name });
-    title.addEventListener("click", () => this.plugin.openFile(path));
+    title.addEventListener("click", opts.onEdit);
     if (opts.badge) main.createSpan({ cls: "brewin-fitness-badge", text: opts.badge });
     main.createSpan({ cls: "brewin-fitness-lib-meta", text: meta });
 
     const actions = row.createDiv({ cls: "brewin-fitness-lib-actions" });
-    if (opts.extra) actions.createEl("button", { cls: "brewin-fitness-lib-extra", text: opts.extra.label }).addEventListener("click", opts.extra.onClick);
-    const edit = actions.createEl("button", { cls: "clickable-icon" });
-    setIcon(edit, "pencil");
-    edit.setAttr("aria-label", `Edit ${name}`);
-    edit.addEventListener("click", opts.onEdit);
-    const del = actions.createEl("button", { cls: "clickable-icon" });
-    setIcon(del, "trash-2");
-    del.setAttr("aria-label", `Delete ${name}`);
-    del.addEventListener("click", opts.onDelete);
+    if (opts.extra) actions.createEl("button", { cls: "brewin-fitness-lib-extra brewin-fitness-link", text: opts.extra.label }).addEventListener("click", opts.extra.onClick);
+    moreBtn(actions, `More for ${name}`, () => [
+      { title: "Edit…", icon: "pencil", run: opts.onEdit },
+      { title: "Open note", icon: "file-text", run: () => this.plugin.openFile(path) },
+      { title: "Delete…", icon: "trash-2", run: opts.onDelete },
+    ], "brewin-fitness-row-btn");
   }
 
   private confirmDelete(what: string, run: () => Promise<void>): void {

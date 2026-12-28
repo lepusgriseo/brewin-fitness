@@ -48,6 +48,7 @@ export class ExerciseModal extends Modal {
   }
 
   onOpen(): void {
+    this.modalEl.addClass("brewin-fitness-window");
     const { contentEl } = this;
     contentEl.createEl("h3", { text: this.existing ? "Edit exercise" : "New exercise" });
 

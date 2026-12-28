@@ -31,19 +31,6 @@
   align-items: center;
   gap: 8px;
 }
-.brewin-fitness-section-header .brewin-fitness-inline-add {
-  border: none;
-  background: transparent;
-  color: var(--text-muted);
-  cursor: pointer;
-  padding: 0 6px;
-  border-radius: 5px;
-  line-height: 1.4;
-}
-.brewin-fitness-section-header .brewin-fitness-inline-add:hover {
-  background: var(--background-modifier-hover);
-  color: var(--text-normal);
-}
 .brewin-fitness-activity-week {
   font-size: var(--font-ui-small);
   color: var(--text-muted);
@@ -101,19 +88,6 @@
 .brewin-fitness-badge.done {
   background: var(--interactive-accent);
   color: var(--text-on-accent);
-}
-.brewin-fitness-icon {
-  background: transparent;
-  border: none;
-  box-shadow: none;
-  cursor: pointer;
-  padding: 2px 6px;
-  border-radius: 5px;
-  color: var(--text-muted);
-}
-.brewin-fitness-icon:hover {
-  background: var(--background-modifier-hover);
-  color: var(--text-normal);
 }
 
 /* ── Dashboard ─────────────────────────────────────────────────────────────── */
@@ -186,11 +160,6 @@
 .brewin-fitness-today-rest {
   color: var(--text-muted);
   padding: 8px 0 4px;
-}
-.brewin-fitness-start-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
 }
 .brewin-fitness-tool {
   width: 40px;
@@ -1160,7 +1129,8 @@ body.theme-dark .brewin-fitness-bar.is-go .brewin-fitness-bar-time {
 }
 .brewin-fitness-chart-axis {
   fill: var(--text-muted);
-  font-size: 10px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
 }
 .brewin-fitness-chart-line {
   fill: none;
@@ -1233,7 +1203,8 @@ body.is-phone.is-floating-nav {
 body.is-phone .brewin-fitness-dashboard,
 body.is-phone .brewin-fitness-library,
 body.is-phone .brewin-fitness-progression {
-  padding-bottom: calc(var(--brewin-fitness-nav-room) + var(--size-4-8));
+  padding-top: 0;
+  padding-bottom: calc(var(--brewin-fitness-nav-room) + 88px);
 }
 /* The session's pinned bar is its last child: it reaches the bottom edge and carries the room inside
    itself, so the nav bar floats over the bar's own background rather than over a set. A docked nav
@@ -1750,3 +1721,130 @@ body.is-phone .brewin-fitness-media-toggle, body.is-phone .brewin-fitness-media-
 .brewin-fitness-body-log svg { width: 14px; height: 14px; }
 body.is-phone .brewin-fitness-body-chips .brewin-fitness-body-chip, body.is-phone .brewin-fitness-body-log { min-height: 44px; }
 .brewin-fitness-intro-head .brewin-fitness-section-header { margin: 0; }
+
+/* ── The family look ────────────────────────────────────────────────────────
+   One slim bar, quiet rows, one accent. Colour and lettering come from the theme. */
+.brewin-fitness-topbar { position: sticky; top: 0; z-index: 6; display: flex; align-items: center; gap: 4px; min-height: 44px; background: var(--background-primary); }
+.brewin-fitness-topbar-title { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 18px; font-weight: 600; }
+.brewin-fitness-topbar button.brewin-fitness-topbar-btn { flex: 0 0 auto; width: 34px; height: 34px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+.brewin-fitness-topbar button.brewin-fitness-topbar-add { margin-left: 4px; background: var(--interactive-accent); color: var(--text-on-accent); }
+.brewin-fitness-topbar-btn svg { width: 18px; height: 18px; }
+body.is-phone .brewin-fitness-topbar { min-height: 52px; gap: 0; }
+body.is-phone .brewin-fitness-topbar button.brewin-fitness-topbar-btn { width: 44px; height: 44px; }
+body.is-phone .brewin-fitness-topbar-btn svg { width: 20px; height: 20px; }
+
+/* Windows come up from the bottom, with the main button always in reach. */
+.modal.brewin-fitness-window > :is(.modal-header, .modal-title) { flex: 0 0 auto; }
+.modal.brewin-fitness-window .brewin-fitness-buttons { position: sticky; bottom: 0; z-index: 2; display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; padding: 12px 0; background: var(--modal-background, var(--background-primary)); border-top: 1px solid var(--background-modifier-border); }
+.modal.brewin-fitness-window .modal-content { padding-bottom: 0; }
+body.is-phone .modal-container > .modal.brewin-fitness-window { align-self: flex-end; width: 100%; max-width: 100%; margin: 0; border-radius: 12px 12px 0 0; }
+body.is-phone .modal.brewin-fitness-window .modal-content > h3 { font-size: var(--font-ui-medium); margin: 0 0 8px; }
+body.is-phone .modal.brewin-fitness-window .brewin-fitness-buttons button { flex: 1 1 0; min-width: 0; min-height: 48px; height: auto; margin: 0; padding: 4px 8px; line-height: 1.2; white-space: normal; }
+body.is-phone .modal.brewin-fitness-window .brewin-fitness-buttons button.mod-cta { flex: 2 1 0; }
+body.is-phone .modal.brewin-fitness-window .dropdown,
+body.is-phone .modal.brewin-fitness-window input:is([type="text"], [type="date"], [type="time"], [type="search"]) { font-size: 16px; min-height: 44px; }
+/* A setting's name and its control share a line. */
+body.is-phone .modal.brewin-fitness-window .setting-item.setting-item { flex-direction: row; align-items: center; }
+body.is-phone .modal.brewin-fitness-window .setting-item-info { flex: 1 1 45%; }
+body.is-phone .modal.brewin-fitness-window .setting-item.setting-item .setting-item-control { width: auto; min-width: 0; flex: 0 1 auto; max-width: 52%; }
+
+body.is-phone .brewin-fitness-topbar .brewin-fitness-topbar-pick { height: 44px; font-size: 16px; }
+.brewin-fitness-topbar .brewin-fitness-topbar-pick { flex: 0 1 auto; min-width: 0; }
+
+/* Two views' row and link buttons. */
+button.brewin-fitness-link.brewin-fitness-link { height: 34px; padding: 0 4px; background: transparent; box-shadow: none; border: none; color: var(--text-accent); font-size: var(--font-ui-small); font-weight: 500; }
+body.is-phone button.brewin-fitness-link.brewin-fitness-link { min-height: 44px; min-width: 44px; }
+.clickable-icon.brewin-fitness-row-btn { flex: 0 0 auto; width: 34px; height: 34px; padding: 0; display: inline-flex; align-items: center; justify-content: center; color: var(--text-muted); }
+.brewin-fitness-row-btn svg { width: 16px; height: 16px; }
+body.is-phone .clickable-icon.brewin-fitness-row-btn { width: 44px; height: 44px; }
+.brewin-fitness-lib-actions .brewin-fitness-row-btn { margin-right: -8px; }
+
+/* Headings: the words, and what can be done with the lot on the right. */
+.brewin-fitness-section-header { text-transform: none; font-weight: 500; letter-spacing: 0; min-height: 32px; margin: 12px 0 0; }
+.brewin-fitness-section-header .brewin-fitness-link { margin-left: auto; }
+.brewin-fitness-subheader { margin-top: 8px; }
+
+/* Today and the daily workout: parts of the page with a hairline between, not boxes in it. */
+.brewin-fitness-dashboard { container-type: inline-size; }
+.brewin-fitness-today { border: none; border-radius: 0; background: none; padding: 8px 0; margin: 0; border-bottom: 1px solid var(--background-modifier-border); }
+.brewin-fitness-today-head { flex-wrap: nowrap; margin: 0; min-height: 44px; }
+.brewin-fitness-today-date { flex: 1 1 auto; min-width: 0; font-size: var(--font-ui-medium); font-weight: 600; }
+.brewin-fitness-today .brewin-fitness-plan-btn { flex: 0 1 auto; min-width: 0; min-height: 34px; border: none; padding: 0 4px; }
+.brewin-fitness-plan-btn > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.brewin-fitness-plan-btn svg { width: 14px; height: 14px; }
+body.is-phone .brewin-fitness-today .brewin-fitness-plan-btn { min-height: 44px; }
+.brewin-fitness-today-slot { padding: 6px 0; border-top: none; }
+.brewin-fitness-today-slot + .brewin-fitness-today-slot { border-top: 1px solid var(--background-modifier-border); }
+body.is-phone .brewin-fitness-today-slot button { min-height: 44px; }
+.brewin-fitness-today-rest { padding: 0 0 4px; }
+.brewin-fitness-daily-week { border-top: none; padding: 0; }
+.brewin-fitness-ladders { border-top: none; padding-top: 0; }
+.brewin-fitness-ladder + .brewin-fitness-ladder { border-top: 1px solid var(--background-modifier-border); }
+.brewin-fitness-ladder-main { padding: 6px 0; }
+.brewin-fitness-ladder-name { font-weight: 500; }
+.brewin-fitness-ladder-step { border: none; padding: 0; }
+.brewin-fitness-dashboard .brewin-fitness-hint { padding: 0 0 8px; }
+.brewin-fitness-week .brewin-fitness-week-day { min-height: 56px; border-radius: 6px; padding: 4px 0 6px; }
+.brewin-fitness-week .brewin-fitness-week-day.is-today { background: none; }
+.brewin-fitness-daily-week .brewin-fitness-daily-day { border-radius: 6px; }
+.brewin-fitness-bench, .brewin-fitness-tally-row { border: none; border-radius: 0; padding: 0; }
+.brewin-fitness-tally-row { padding: 8px 0; border-bottom: 1px solid var(--background-modifier-border); }
+.brewin-fitness-week-card { border: none; border-radius: 0; background: none; padding: 0; margin: 0; }
+.brewin-fitness-week-count { font-weight: 500; }
+.brewin-fitness-activity-week { padding: 0 0 4px; }
+.brewin-fitness-chip { border-radius: 6px; }
+.brewin-fitness-recent-row { min-height: 40px; padding: 4px 0; border-radius: 0; }
+.brewin-fitness-recent-row + .brewin-fitness-recent-row { border-top: 1px solid var(--background-modifier-border); }
+.brewin-fitness-recent-name { font-weight: 500; }
+.brewin-fitness-badge { text-transform: none; letter-spacing: 0; background: none; padding: 0; color: var(--text-accent); }
+.brewin-fitness-badge.done { background: none; color: var(--color-green); }
+.brewin-fitness-intro { border: none; border-radius: 0; padding: 0 0 8px; border-bottom: 1px solid var(--background-modifier-border); }
+.brewin-fitness-deload { border: none; border-radius: 0; padding: 8px 0; border-bottom: 1px solid var(--background-modifier-border); }
+
+/* One choice of a few: the library's and the progress view's tabs. */
+.brewin-fitness-tabs { display: flex; border: none; padding: 2px; border-radius: 6px; background: var(--background-secondary); }
+.brewin-fitness-tabs button { flex: 1 1 0; min-width: 0; padding: 0 4px; height: 32px; background: transparent; border-radius: 4px; color: var(--text-muted); }
+.brewin-fitness-tabs button.active { background: var(--background-modifier-border); color: var(--text-normal); font-weight: 600; }
+body.is-phone .brewin-fitness-tabs button { min-height: 44px; }
+.brewin-fitness-library .brewin-fitness-toolbar, .brewin-fitness-progression .brewin-fitness-toolbar { position: static; }
+.brewin-fitness-search { border-radius: 6px; }
+body.is-phone .brewin-fitness-search { min-height: 44px; }
+.brewin-fitness-list { gap: 0; margin: 0; }
+.brewin-fitness-lib-row { padding: 6px 0; border-radius: 0; }
+.brewin-fitness-lib-row + .brewin-fitness-lib-row { border-top: 1px solid var(--background-modifier-border); }
+.brewin-fitness-lib-name { font-weight: 500; }
+.brewin-fitness-chart-empty { border: none; }
+
+/* Windows. */
+.modal.brewin-fitness-window .brewin-fitness-modal-wide { min-width: 0; }
+body:not(.is-phone) .modal.brewin-fitness-window .brewin-fitness-modal-wide { min-width: min(720px, 86vw); }
+.brewin-fitness-window .brewin-fitness-title { height: 44px; }
+.brewin-fitness-window .brewin-fitness-rows { gap: 0; max-height: none; }
+.brewin-fitness-row { border: none; border-radius: 0; padding: 8px 0; border-top: 1px solid var(--background-modifier-border); }
+.brewin-fitness-addbar { flex-wrap: wrap; }
+.brewin-fitness-addbar button { flex: 1 1 auto; box-shadow: none; }
+body.is-phone .brewin-fitness-addbar button { min-height: 44px; }
+.brewin-fitness-window .brewin-fitness-preset-chip, .brewin-fitness-chip-btn, .brewin-fitness-start-date { border-radius: 6px; }
+body.is-phone .brewin-fitness-chip-btn, body.is-phone .modal .brewin-fitness-start-date { min-height: 44px; }
+.brewin-fitness-row .brewin-fitness-ladder-btn { border: none; padding: 0 4px; color: var(--text-accent); }
+.brewin-fitness-pick-list { max-height: none; }
+.brewin-fitness-pick { margin: 0; border-radius: 0; background: transparent; box-shadow: none; padding: 8px 0; }
+.brewin-fitness-window button.brewin-fitness-pick { background: transparent; box-shadow: none; border-radius: 0; border-top: 1px solid var(--background-modifier-border); }
+.brewin-fitness-window button.brewin-fitness-pick.brewin-fitness-pick-subtle { justify-content: flex-start; color: var(--text-accent); border-style: solid; border-width: 1px 0 0; }
+
+/* Desktop: the day on the left, the week and what's behind it on the right. */
+@container (min-width: 860px) {
+  .brewin-fitness-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 0 40px; align-items: start; }
+}
+
+/* The workout: exercises divided by hairlines; every control a thumb wide. */
+.brewin-fitness-ex { border: none; border-radius: 0; background: none; margin: 0; border-bottom: 1px solid var(--background-modifier-border); }
+.brewin-fitness-ex-head { padding: 8px 0 2px; }
+.brewin-fitness-ex.is-collapsed .brewin-fitness-ex-head { padding-bottom: 8px; }
+.brewin-fitness-ex .brewin-fitness-ex-target, .brewin-fitness-ex .brewin-fitness-ex-last, .brewin-fitness-ex .brewin-fitness-ex-ladder, .brewin-fitness-ex .brewin-fitness-sets, .brewin-fitness-ex .brewin-fitness-ex-foot { padding-left: 0; padding-right: 0; }
+.brewin-fitness-ex-last.brewin-fitness-ex-first { font-style: normal; }
+.brewin-fitness-session button.brewin-fitness-step, .brewin-fitness-session .brewin-fitness-box input { background: var(--background-secondary); box-shadow: none; }
+body.is-phone .brewin-fitness-session button.brewin-fitness-step { width: 38px; height: 44px; }
+body.is-phone .brewin-fitness-set-row .brewin-fitness-box input[type="text"] { height: 44px; min-height: 44px; }
+body.is-phone .brewin-fitness-topbar + .brewin-fitness-toolbar select, body.is-phone .brewin-fitness-toolbar select, body.is-phone .modal.brewin-fitness-window textarea { font-size: 16px; }
+body.is-phone .brewin-fitness-tally-head .brewin-fitness-tally-more { width: 44px; height: 44px; margin: -8px -10px -8px 0; }

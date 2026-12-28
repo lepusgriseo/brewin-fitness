@@ -1,4 +1,5 @@
-import { ItemView, setIcon, WorkspaceLeaf } from "obsidian";
+import { ItemView, Platform, setIcon, WorkspaceLeaf } from "obsidian";
+import { iconBtn, viewBar } from "./bar";
 import type BrewinFitnessPlugin from "./main";
 import { renderBarChart, renderLineChart } from "./charts";
 import { exerciseSeries, routineSeries, setsForExercise } from "./progression";
@@ -80,15 +81,26 @@ export class ProgressionView extends ItemView {
     root.empty();
     root.addClass("brewin-fitness-progression");
 
-    const tabs = root.createDiv({ cls: "brewin-fitness-tabs" });
     if (this.mode === "activity" && !this.plugin.settings.garminOn) this.mode = "exercise";
-    (["exercise", "records", "routine", "plan", "body", "activity"] as Mode[]).filter((m) => m !== "activity" || this.plugin.settings.garminOn).forEach((m) => {
-      const b = tabs.createEl("button", { text: m[0].toUpperCase() + m.slice(1), cls: this.mode === m ? "active" : "" });
-      b.addEventListener("click", () => {
-        this.mode = m;
-        this.render();
-      });
-    });
+    const modes = (["exercise", "records", "routine", "plan", "body", "activity"] as Mode[]).filter((m) => m !== "activity" || this.plugin.settings.garminOn);
+    const name = (m: Mode) => m[0].toUpperCase() + m.slice(1);
+    const bar = viewBar(root, "Progress");
+    const go = (m: Mode) => {
+      this.mode = m;
+      this.render();
+    };
+    // Six tabs don't fit across a phone, so there the same choice is one picker in the bar.
+    if (Platform.isPhone) {
+      const pick = bar.createEl("select", { cls: "dropdown brewin-fitness-topbar-pick", attr: { "aria-label": "What to look at" } });
+      for (const m of modes) pick.createEl("option", { text: name(m), value: m });
+      pick.value = this.mode;
+      pick.addEventListener("change", () => go(pick.value as Mode));
+    }
+    iconBtn(bar, "dumbbell", "Back to fitness", () => void this.plugin.activateDashboard());
+    if (!Platform.isPhone) {
+      const tabs = root.createDiv({ cls: "brewin-fitness-tabs" });
+      for (const m of modes) tabs.createEl("button", { text: name(m), cls: this.mode === m ? "active" : "" }).addEventListener("click", () => go(m));
+    }
 
     if (this.mode === "exercise") this.renderExercise(root);
     else if (this.mode === "records") this.renderRecords(root);
@@ -142,7 +154,7 @@ export class ProgressionView extends ItemView {
     const step = 7 * 86400000;
     // Each week's point sits over that week's bar below.
     const xDomain: [number, number] = [t(weeks[0]) - step / 2, t(weeks[weeks.length - 1]) + step / 2];
-    const weekLabel = (ms: number) => formatISO(new Date(ms)).slice(5);
+    const weekLabel = this.xFormat;
 
     const top = root.createDiv({ cls: "brewin-fitness-chart-wrap" });
     if (!withData.length) {
@@ -162,7 +174,7 @@ export class ProgressionView extends ItemView {
       per.forEach((v, i) => {
         if (v != null) points.push({ x: t(weeks[i]), y: v, label: weeks[i] });
       });
-      renderLineChart(top.createDiv(), { name: measure.label, points }, { xDomain, xFormat: weekLabel, yFormat: (n) => `${n}`, height: 160 });
+      renderLineChart(top.createDiv(), { name: measure.label, points }, { xDomain, xFormat: weekLabel, yFormat: (n) => `${n}`, height: 160, minLeft: 52 });
     }
 
     const vol = volumePerWeek(this.plugin.sessions.getSessions(), weeks, settings.firstDayOfWeek);
@@ -170,6 +182,7 @@ export class ProgressionView extends ItemView {
     bottom.createDiv({ cls: "brewin-fitness-section-header", text: `Training volume by week (${settings.weightUnit} × reps)` });
     renderBarChart(bottom.createDiv(), { name: "Volume", points: vol.map((v, i) => ({ x: t(weeks[i]), y: v, label: weeks[i] })) }, {
       xFormat: weekLabel,
+      minLeft: 52,
       yFormat: (n) => (n >= 1000 ? `${Math.round(n / 100) / 10}k` : `${n}`),
       height: 140,
     });
@@ -219,7 +232,7 @@ export class ProgressionView extends ItemView {
     if (perWeek) root.createDiv({ cls: "brewin-fitness-hint", text: "One bar per ISO week." });
   }
 
-  private xFormat = (ms: number) => formatISO(new Date(ms)).slice(5);
+  private xFormat = (ms: number) => dayMonth(formatISO(new Date(ms)));
 
   private renderExercise(root: HTMLElement): void {
     // Most recently trained first, so the view opens on something with a line on it.
@@ -327,7 +340,7 @@ export class ProgressionView extends ItemView {
           const chip = chips.createDiv({ cls: "brewin-fitness-pr-chip" + (p.dateISO >= recent ? " is-new" : "") });
           chip.createSpan({ cls: "brewin-fitness-pr-kind", text: PR_LABEL[p.kind] });
           chip.createSpan({ cls: "brewin-fitness-pr-val", text: this.prText(p.kind, p.value) });
-          chip.createSpan({ cls: "brewin-fitness-pr-date", text: p.dateISO });
+          chip.createSpan({ cls: "brewin-fitness-pr-date", text: recordDate(p.dateISO) });
         }
         const open = () => {
           this.exercise = r.exercise;
@@ -362,7 +375,7 @@ export class ProgressionView extends ItemView {
       chip.createSpan({ cls: "brewin-fitness-pr-kind", text: kind });
       const text = kind === "pace" ? `${formatPace(v.value)}/km` : kind === "hold" ? formatClock(v.value) : String(v.value);
       chip.createSpan({ cls: "brewin-fitness-pr-val", text });
-      chip.createSpan({ cls: "brewin-fitness-pr-date", text: v.dateISO });
+      chip.createSpan({ cls: "brewin-fitness-pr-date", text: recordDate(v.dateISO) });
     }
   }
 
@@ -420,7 +433,7 @@ export class ProgressionView extends ItemView {
       points.push({ x: d.getTime(), y: Math.round(a.ratio * 100), label: end });
     }
     const chart = root.createDiv({ cls: "brewin-fitness-chart-wrap" });
-    renderBarChart(chart, { name: "Adherence", points }, { xFormat: this.xFormat, yFormat: (n) => `${Math.round(n)}%` });
+    renderBarChart(chart, { name: "Adherence", points }, { xFormat: this.xFormat, yFormat: (n) => `${Math.round(n)}%`, minLeft: 52 });
 
     // Weekly volume line
     root.createDiv({ cls: "brewin-fitness-section-header", text: "Weekly volume" });
@@ -432,7 +445,7 @@ export class ProgressionView extends ItemView {
       volPoints.push({ x: parseISO(end)!.getTime(), y: Math.round(vol), label: end });
     }
     const chart2 = root.createDiv({ cls: "brewin-fitness-chart-wrap" });
-    renderLineChart(chart2, { name: "Volume", points: volPoints }, { xFormat: this.xFormat, yFormat: (n) => String(Math.round(n)), includeZero: true });
+    renderLineChart(chart2, { name: "Volume", points: volPoints }, { xFormat: this.xFormat, yFormat: (n) => String(Math.round(n)), includeZero: true, minLeft: 52 });
   }
 }
 
@@ -440,4 +453,15 @@ export class ProgressionView extends ItemView {
 function markPRs(points: ChartPoint[], prDates: string[]): void {
   const set = new Set(prDates);
   for (const p of points) if (p.label && set.has(p.label)) p.pr = true;
+}
+
+/** "10 Dec". */
+function dayMonth(iso: string): string {
+  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  return `${Number(iso.slice(8))} ${months[Number(iso.slice(5, 7)) - 1]}`;
+}
+
+/** A record's date, with its year when that isn't this one. */
+function recordDate(iso: string): string {
+  return dayMonth(iso) + (iso.slice(0, 4) === todayISO().slice(0, 4) ? "" : ` ${iso.slice(0, 4)}`);
 }

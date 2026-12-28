@@ -7,6 +7,7 @@ export class ConfirmModal extends Modal {
   }
 
   onOpen(): void {
+    this.modalEl.addClass("brewin-fitness-window");
     const { contentEl } = this;
     contentEl.createEl("h3", { text: this.opts.title });
     contentEl.createEl("p", { text: this.opts.body });

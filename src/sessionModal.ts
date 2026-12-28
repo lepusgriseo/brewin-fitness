@@ -1,6 +1,6 @@
 import { App, Modal, Notice, setIcon } from "obsidian";
 import type BrewinFitnessPlugin from "./main";
-import { shiftISO, todayISO } from "./dates";
+import { shiftISO, todayISO, parseISO } from "./dates";
 import { sameLink } from "./links";
 import { dayList, WEEKDAYS } from "./schedule";
 import { Routine } from "./types";
@@ -24,6 +24,7 @@ export class SessionModal extends Modal {
   }
 
   onOpen(): void {
+    this.modalEl.addClass("brewin-fitness-window");
     const { contentEl } = this;
     contentEl.addClass("brewin-fitness-start");
     contentEl.createEl("h3", { text: "Start a session" });
@@ -88,9 +89,9 @@ export class SessionModal extends Modal {
     el.empty();
     const plan = this.plugin.plans.getActivePlan();
     const slots = this.plugin.plans.slotsFor(this.date);
-    const label = this.date === todayISO() ? "Today" : this.date;
+    const label = this.date === todayISO() ? "Today" : dayName(this.date);
     if (!plan) {
-      el.createDiv({ cls: "brewin-fitness-hint", text: "No active plan — choose a routine below." });
+      el.createDiv({ cls: "brewin-fitness-hint", text: "No active plan: choose a routine below." });
       return;
     }
     if (!slots.length) {
@@ -155,7 +156,7 @@ export class SessionModal extends Modal {
     }
     const plan = this.plugin.plans.getActivePlan();
     const file = await this.plugin.sessions.startSession(routine, this.date, plan?.name ?? null);
-    if (this.date !== todayISO()) new Notice(`Logging for ${this.date}`);
+    if (this.date !== todayISO()) new Notice(`Logging for ${dayName(this.date)}`);
     this.onStarted(file.path);
     this.close();
   }
@@ -163,4 +164,10 @@ export class SessionModal extends Modal {
   onClose(): void {
     this.contentEl.empty();
   }
+}
+
+/** "Thu 10 Dec". */
+function dayName(iso: string): string {
+  const d = parseISO(iso);
+  return d ? d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).replace(",", "") : iso;
 }

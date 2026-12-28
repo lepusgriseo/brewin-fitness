@@ -2,7 +2,7 @@
 // module; this file only builds DOM. Colours come from Obsidian theme CSS vars via
 // CSS classes, so charts adapt to light/dark automatically. No obsidian import needed.
 
-import { axisTicks, Box, innerBox, linePath, mapPoints, bars, scaleLinear, yDomainFor } from "./chartGeometry";
+import { AXIS_GAP, axisTicks, bars, Box, innerBox, labelsThatFit, leftMargin, linePath, mapPoints, scaleLinear, textWidth, yDomainFor } from "./chartGeometry";
 import { ChartPoint } from "./types";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
@@ -20,12 +20,22 @@ export interface ChartOpts {
   onPointClick?: (p: ChartPoint) => void;
   /** A line chart's x range, when it must line up with another chart (else its points' own range). */
   xDomain?: [number, number];
+  /** At least this much room for the y numbers, so two charts one above the other line up. */
+  minLeft?: number;
 }
 
 /** Every chart uses this unless a caller has a real reason not to — see renderLineChart/renderBarChart. */
 export const DEFAULT_CHART_HEIGHT = 200;
 
-const DEFAULT_MARGIN = { top: 12, right: 14, bottom: 26, left: 44 };
+const MARGIN = { top: 12, right: 20, bottom: 32 };
+
+type Format = (n: number) => string;
+const whole: Format = (n) => String(Math.round(n));
+
+/** The chart's box, its left margin as wide as its own y numbers need. */
+function boxFor(width: number, height: number, yDomain: [number, number], yFormat: Format, minLeft?: number): Box {
+  return { width, height, margin: { ...MARGIN, left: leftMargin(axisTicks(yDomain, yFormat).map(yFormat), minLeft) } };
+}
 
 function el(name: string, attrs: Record<string, string | number> = {}, cls?: string): SVGElement {
   const node = activeDocument.createElementNS(SVG_NS, name);
@@ -54,16 +64,19 @@ function makeSvg(parent: HTMLElement, width: number, height: number): SVGElement
   return svg;
 }
 
-function drawAxes(svg: SVGElement, box: Box, yDomain: [number, number], yFormat: (n: number) => string): void {
+function drawAxes(svg: SVGElement, box: Box, yDomain: [number, number], yFormat: Format): void {
   const ib = innerBox(box);
   const sy = scaleLinear(yDomain, [ib.y1, ib.y0]);
-  for (const tick of axisTicks(yDomain, 4)) {
+  const ticks = axisTicks(yDomain, yFormat);
+  const labels = ticks.map(yFormat);
+  ticks.forEach((tick, i) => {
     const y = sy(tick);
     svg.appendChild(el("line", { x1: ib.x0, y1: y, x2: ib.x1, y2: y }, "brewin-fitness-chart-grid"));
-    const label = el("text", { x: ib.x0 - 6, y: y + 3 }, "brewin-fitness-chart-axis");
-    label.textContent = yFormat(tick);
+    // The numbers end short of the plot, right-aligned, so they never touch a line or a bar.
+    const label = el("text", { x: ib.x0 - AXIS_GAP, y: y + 4, "text-anchor": "end" }, "brewin-fitness-chart-axis");
+    label.textContent = labels[i];
     svg.appendChild(label);
-  }
+  });
   // baseline
   svg.appendChild(el("line", { x1: ib.x0, y1: ib.y1, x2: ib.x1, y2: ib.y1 }, "brewin-fitness-chart-axis-line"));
 }
@@ -79,7 +92,6 @@ export function renderLineChart(parent: HTMLElement, series: ChartSeries, opts: 
   }
 
   const width = measureWidth(parent);
-  const box: Box = { width, height, margin: DEFAULT_MARGIN };
   const svg = makeSvg(parent, width, height);
   const xs = pts.map((p) => p.x);
   const ys = pts.map((p) => p.y);
@@ -87,7 +99,9 @@ export function renderLineChart(parent: HTMLElement, series: ChartSeries, opts: 
   // Dynamic per-chart: the Y-axis always fits *this* series' own values, whatever the height.
   const yDomain = yDomainFor(ys, opts.includeZero ?? false);
 
-  drawAxes(svg, box, yDomain, opts.yFormat ?? ((n) => String(Math.round(n))));
+  const yFormat = opts.yFormat ?? whole;
+  const box = boxFor(width, height, yDomain, yFormat, opts.minLeft);
+  drawAxes(svg, box, yDomain, yFormat);
 
   const mapped = mapPoints(pts.map((p) => ({ x: p.x, y: p.y })), box, xDomain, yDomain);
   if (mapped.length > 1) {
@@ -107,18 +121,7 @@ export function renderLineChart(parent: HTMLElement, series: ChartSeries, opts: 
     svg.appendChild(dot);
   });
 
-  // x endpoints
-  const ib = innerBox(box);
-  const fmtX = opts.xFormat ?? ((n) => pts.find((p) => p.x === n)?.label ?? "");
-  if (opts.xDomain) {
-    // A range set from outside: the points don't reach the edges, so each label sits under its point.
-    const at = scaleLinear(xDomain, [ib.x0, ib.x1]);
-    addXLabel(svg, at(xs[0]), height - 8, fmtX(xs[0]), "middle");
-    if (xs.length > 1 && at(xs[xs.length - 1]) - at(xs[0]) > 60) addXLabel(svg, at(xs[xs.length - 1]), height - 8, fmtX(xs[xs.length - 1]), "middle");
-    return;
-  }
-  addXLabel(svg, ib.x0, height - 8, fmtX(xs[0]), "start");
-  if (xs.length > 1) addXLabel(svg, ib.x1, height - 8, fmtX(xs[xs.length - 1]), "end");
+  drawXLabels(svg, box, mapped.map((m) => m.x), pts, opts, 28, true);
 }
 
 /** Bar chart (one bar per point). */
@@ -130,12 +133,13 @@ export function renderBarChart(parent: HTMLElement, series: ChartSeries, opts: C
     return;
   }
   const width = measureWidth(parent);
-  const box: Box = { width, height, margin: DEFAULT_MARGIN };
   const svg = makeSvg(parent, width, height);
   const ys = pts.map((p) => p.y);
   // Dynamic per-chart, always zero-floored so bar heights read correctly.
   const yDomain = yDomainFor(ys, true);
-  drawAxes(svg, box, yDomain, opts.yFormat ?? ((n) => String(Math.round(n))));
+  const yFormat = opts.yFormat ?? whole;
+  const box = boxFor(width, height, yDomain, yFormat, opts.minLeft);
+  drawAxes(svg, box, yDomain, yFormat);
 
   const rects = bars(ys, box, yDomain);
   rects.forEach((r, i) => {
@@ -147,14 +151,17 @@ export function renderBarChart(parent: HTMLElement, series: ChartSeries, opts: C
     svg.appendChild(bar);
   });
 
-  const ib = innerBox(box);
-  const fmtX = opts.xFormat ?? ((n) => pts.find((p) => p.x === n)?.label ?? "");
-  addXLabel(svg, ib.x0, height - 8, fmtX(pts[0].x), "start");
-  if (pts.length > 1) addXLabel(svg, ib.x1, height - 8, fmtX(pts[pts.length - 1].x), "end");
+  drawXLabels(svg, box, rects.map((r) => r.x + r.w / 2), pts, opts, 10, false);
 }
 
-function addXLabel(svg: SVGElement, x: number, y: number, text: string, anchor: "start" | "middle" | "end"): void {
-  const t = el("text", { x, y, "text-anchor": anchor }, "brewin-fitness-chart-axis");
-  t.textContent = text;
-  svg.appendChild(t);
+/** Dates under the points or bars they belong to: as many as fit without crowding. */
+function drawXLabels(svg: SVGElement, box: Box, xs: number[], pts: ChartPoint[], opts: ChartOpts, gap: number, keepFirst: boolean): void {
+  const texts = pts.map((p) => (opts.xFormat ? opts.xFormat(p.x) : p.label ?? ""));
+  for (const i of labelsThatFit(xs, texts, gap, keepFirst)) {
+    const half = textWidth(texts[i]) / 2;
+    const x = Math.min(box.width - half, Math.max(half, xs[i]));
+    const t = el("text", { x, y: innerBox(box).y1 + 21, "text-anchor": "middle" }, "brewin-fitness-chart-axis");
+    t.textContent = texts[i];
+    svg.appendChild(t);
+  }
 }

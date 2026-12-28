@@ -23,6 +23,7 @@ export class LadderModal extends Modal {
   }
 
   onOpen(): void {
+    this.modalEl.addClass("brewin-fitness-window");
     const { contentEl } = this;
     contentEl.addClass("brewin-fitness-ladder-modal");
     contentEl.createEl("h3", { text: "Ladder" });

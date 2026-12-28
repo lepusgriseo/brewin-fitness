@@ -12,6 +12,7 @@ export class TallyModal extends Modal {
   }
 
   onOpen(): void {
+    this.modalEl.addClass("brewin-fitness-window");
     this.modalEl.addClass("brewin-fitness-tally-modal");
     this.draw();
   }

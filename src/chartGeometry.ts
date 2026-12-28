@@ -52,11 +52,48 @@ export function scaleLinear(domain: [number, number], range: [number, number]): 
   return (v: number) => r0 + ((v - d0) / span) * (r1 - r0);
 }
 
-/** Evenly count ticks across a domain (inclusive of both ends). */
-export function axisTicks(domain: [number, number], count: number): number[] {
+/**
+ * Round steps (1, 2 or 5 × a power of ten) that land on both ends of the domain: the finest with at
+ * most five gaps whose words, in the axis's own format, don't repeat (no 0, 1, 2, 2, 3).
+ */
+export function axisTicks(domain: [number, number], format: (n: number) => string = String): number[] {
   const [d0, d1] = domain;
-  const nn = Math.max(1, count);
-  return Array.from({ length: nn + 1 }, (_, i) => d0 + ((d1 - d0) * i) / nn);
+  const span = d1 - d0;
+  if (!(span > 0)) return [d0];
+  const whole = (n: number) => Math.abs(n - Math.round(n)) < 1e-6;
+  for (let k = Math.floor(Math.log10(span)) - 1; k <= Math.log10(span) + 1; k++) {
+    for (const m of [1, 2, 5]) {
+      const step = m * Math.pow(10, k);
+      if (span / step > 5 + 1e-6 || !whole(span / step) || !whole(d0 / step)) continue;
+      const ticks = Array.from({ length: Math.round(span / step) + 1 }, (_, i) => Number((d0 + i * step).toPrecision(12)));
+      if (new Set(ticks.map(format)).size === ticks.length) return ticks;
+    }
+  }
+  return [d0, d1];
+}
+
+/** Room for the axis numbers: the longest one, and a gap before the plot. */
+export const AXIS_GAP = 12;
+export function textWidth(text: string): number {
+  return text.length * 6.6;
+}
+export function leftMargin(labels: string[], min = 36): number {
+  return Math.ceil(Math.max(min, ...labels.map((l) => textWidth(l) + AXIS_GAP)));
+}
+
+/**
+ * Which labels fit under the axis, by index: the last always, then back from it while each clears the
+ * next by `gap`. `keepFirst` also holds the first one's place (a line's starting date).
+ */
+export function labelsThatFit(xs: number[], texts: string[], gap: number, keepFirst = false): number[] {
+  if (!xs.length) return [];
+  const clear = (a: number, b: number) => xs[b] - textWidth(texts[b]) / 2 - (xs[a] + textWidth(texts[a]) / 2) >= gap;
+  const last = xs.length - 1;
+  const first = keepFirst && last > 0 && clear(0, last);
+  const kept = [last];
+  for (let i = last - 1; i >= (first ? 1 : 0); i--) if (clear(i, kept[0]) && (!first || clear(0, i))) kept.unshift(i);
+  if (first) kept.unshift(0);
+  return kept;
 }
 
 /** Map data points into pixel space. Y is flipped (SVG y grows downward). */
@@ -105,7 +142,8 @@ export function yDomainFor(values: number[], includeZero = true): [number, numbe
   let lo = Math.min(...values);
   let hi = Math.max(...values);
   if (includeZero) lo = Math.min(lo, 0);
-  return niceDomain(lo, hi);
+  // One value alone is given room either side, then rounded like any other range.
+  return lo === hi && lo !== 0 ? niceDomain(...niceDomain(lo, hi)) : niceDomain(lo, hi);
 }
 
 function round(n: number): number {

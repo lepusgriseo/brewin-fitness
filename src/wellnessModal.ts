@@ -64,6 +64,7 @@ export class WellnessModal extends Modal {
   }
 
   onOpen(): void {
+    this.modalEl.addClass("brewin-fitness-window");
     const { contentEl } = this;
     contentEl.createEl("h3", { text: this.form.title });
     contentEl.createEl("p", {
@@ -78,7 +79,6 @@ export class WellnessModal extends Modal {
 
     for (const [key, label, placeholder] of this.form.fields) {
       new Setting(contentEl).setName(label).addText((t) => {
-        t.inputEl.type = "number";
         t.inputEl.inputMode = "decimal";
         t.setPlaceholder(placeholder ?? "").onChange((v) => (this.values[key] = v.trim()));
       });
@@ -98,7 +98,7 @@ export class WellnessModal extends Modal {
     for (const [key] of this.form.fields) {
       const raw = this.values[key];
       if (raw === undefined || raw === "") continue;
-      const n = Number(raw);
+      const n = Number(raw.replace(",", "."));
       if (Number.isFinite(n)) metrics[key] = n;
     }
     if (!Object.keys(metrics).length) {

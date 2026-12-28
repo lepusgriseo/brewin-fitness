@@ -611,7 +611,7 @@ export class SessionView extends ItemView {
     if (!b.lastDate && b.best == null) {
       // Said rather than left blank, so an empty line does not look like lost history.
       if (b.routine) {
-        const first = card.createDiv({ cls: "brewin-fitness-ex-last brewin-fitness-ex-first", text: `First time in ${b.routine} — today sets the mark` });
+        const first = card.createDiv({ cls: "brewin-fitness-ex-last brewin-fitness-ex-first", text: `First time in ${b.routine}: today sets the mark` });
         this.drawPbBadge(first, ctx);
       }
       return;

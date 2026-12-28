@@ -43,6 +43,7 @@ export class ActivityModal extends Modal {
   }
 
   onOpen(): void {
+    this.modalEl.addClass("brewin-fitness-window");
     const { contentEl } = this;
     contentEl.createEl("h3", { text: "New activity" });
     contentEl.createEl("p", {
@@ -52,9 +53,9 @@ export class ActivityModal extends Modal {
 
     const num = (name: string, key: keyof NewActivityFields, placeholder = "") =>
       new Setting(contentEl).setName(name).addText((t) => {
-        t.inputEl.type = "number";
+        t.inputEl.inputMode = "decimal";
         t.setPlaceholder(placeholder).onChange((v) => {
-          (this.f[key] as number | null) = v.trim() === "" ? null : Number(v);
+          (this.f[key] as number | null) = numberIn(v);
         });
       });
 
@@ -71,7 +72,7 @@ export class ActivityModal extends Modal {
     });
 
     new Setting(contentEl).setName("Title").addText((t) =>
-      t.setPlaceholder("optional — e.g. Lunch run").onChange((v) => (this.f.title = v)),
+      t.setPlaceholder("optional, e.g. Lunch run").onChange((v) => (this.f.title = v)),
     );
 
     num("Duration (min)", "durationMin", "e.g. 32");
@@ -110,4 +111,10 @@ export class ActivityModal extends Modal {
   onClose(): void {
     this.contentEl.empty();
   }
+}
+
+/** A number typed with a dot or a comma; empty or not a number is none. */
+function numberIn(text: string): number | null {
+  const n = Number(text.trim().replace(",", "."));
+  return text.trim() === "" || !Number.isFinite(n) ? null : n;
 }
